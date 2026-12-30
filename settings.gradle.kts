@@ -16,4 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "myosotis"
 
-include(":core")
+include(":core", ":cli")
