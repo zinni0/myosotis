@@ -1,4 +1,8 @@
-# Plan
+# Konzept
+
+Offene Arbeit steht in den
+[Issues](https://github.com/zinni0/myosotis/issues) und
+[Milestones](https://github.com/zinni0/myosotis/milestones).
 
 ## Ziel
 Eigene Android-App, die an Aufgaben erinnert (Wiederholung, Priorität,
@@ -22,7 +26,7 @@ Repo `myosotis-daten` als `tasks.json`.
 
 | Möglichkeit | Bewertung |
 |---|---|
-| **Privates GitHub-Repo** | Empfohlen: PC braucht nur git, Verlauf inklusive, kein Dienst einzurichten |
+| **Privates GitHub-Repo** | Gewählt: PC braucht nur git, Verlauf inklusive, kein Dienst einzurichten |
 | Google Tasks | Keine Priorität, Fälligkeit nur als Datum |
 | Google Drive | OAuth-Einrichtung in der Google Cloud nötig |
 | Firebase | Echte Live-Synchronisation, aber mehr Einrichtung und eigenes PC-Werkzeug |
@@ -80,22 +84,9 @@ Alle Werkzeuge (JDK, Android-SDK, Gradle) stecken in einem Dev Container, der
 mit Podman läuft. Auf dem Rechner selbst wird nichts installiert. CI nutzt
 denselben Container.
 
-## Meilensteine
-Jeder endet mit grünen Tests.
-
-| Nr. | Inhalt | Fertig, wenn |
-|---|---|---|
-| M0 | Dev Container, Gradle-Gerüst, Linting, CI | ein Befehl baut und testet alles, auch in GitHub Actions |
-| M1 | `core` | Wiederholung, Erinnerungszeiten und Zusammenführen getestet |
-| M2 | `cli` und `myosotis-daten` | Aufgaben lassen sich mit Claude Code pflegen |
-| M3 | App ohne Abgleich | Anlegen, Erledigen und Erinnern, auch nach Neustart |
-| M4 | Abgleich | Änderungen vom PC erscheinen am Handy und umgekehrt |
-| M5 | Feinschliff | Schlummern, Aktionen in der Benachrichtigung, Widget nach Bedarf |
-
 ## Risiken
 - **Akkusparen** mancher Hersteller verzögert Erinnerungen, bei Samsung etwa
   über "Schlafende Apps". Die App weist beim Einrichten auf die Ausnahme hin.
-  Früh auf dem echten Handy testen (M3).
 - **Exakte Alarme** brauchen eine Berechtigung (`SCHEDULE_EXACT_ALARM` oder
   `USE_EXACT_ALARM`).
   [Doku](https://developer.android.com/training/scheduling/alarms)

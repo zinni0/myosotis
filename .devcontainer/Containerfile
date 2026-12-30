@@ -1,0 +1,38 @@
+FROM docker.io/library/eclipse-temurin:25.0.5_8-jdk-noble@sha256:3c35c595580ae3342eb34e5832e8e516ded8e767efa4a5fe61b8644d44847b8e
+
+ARG CMDLINE_TOOLS_VERSION=17093898
+ARG CMDLINE_TOOLS_SHA256=c71a5ad028f8cd0ed744b0876beb0007f93d082a7ba3e215685bb2b6420da9d3
+ARG ANDROID_PLATFORM=android-37.2
+ARG ANDROID_BUILD_TOOLS=37.0.0
+
+ENV ANDROID_HOME=/opt/android-sdk \
+    GRADLE_USER_HOME=/home/ubuntu/.gradle \
+    MYOSOTIS_DEVCONTAINER=1
+ENV PATH="${PATH}:${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools"
+
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends curl git make unzip \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN curl -fsSL -o /tmp/cmdline-tools.zip \
+        "https://dl.google.com/android/repository/commandlinetools-linux-${CMDLINE_TOOLS_VERSION}_latest.zip" \
+    && echo "${CMDLINE_TOOLS_SHA256}  /tmp/cmdline-tools.zip" | sha256sum --check \
+    && mkdir -p "${ANDROID_HOME}/cmdline-tools" \
+    && unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools \
+    && mv /tmp/cmdline-tools/cmdline-tools "${ANDROID_HOME}/cmdline-tools/latest" \
+    && rm -rf /tmp/cmdline-tools /tmp/cmdline-tools.zip
+
+# Die Installation bestätigt die Android-SDK-Lizenzen automatisch
+# (https://developer.android.com/studio/terms).
+# "android" (Nachfolger von sdkmanager) lädt beim ersten Aufruf die Android CLI nach.
+RUN android --no-metrics --sdk="${ANDROID_HOME}" sdk install \
+        platform-tools "platforms/${ANDROID_PLATFORM}" "build-tools/${ANDROID_BUILD_TOOLS}" \
+    && test -f "${ANDROID_HOME}/licenses/android-sdk-license" \
+    && chmod -R a+rX "${ANDROID_HOME}" \
+    && rm -rf /root/.android
+
+# Die Volumes für Gradle-Cache und Debug-Schlüssel übernehmen den Besitzer dieser Verzeichnisse.
+RUN install -d -o ubuntu -g ubuntu "${GRADLE_USER_HOME}" /home/ubuntu/.android
+
+USER ubuntu
+WORKDIR /workspaces/myosotis
