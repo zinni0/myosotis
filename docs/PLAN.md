@@ -5,6 +5,17 @@ Eigene Android-App, die an Aufgaben erinnert (Wiederholung, Priorität,
 "bis spätestens"). Pflege am Handy und am PC mit Claude Code.
 Kein eigener Server, keine Kosten.
 
+## Zielgeräte
+Alle Android-Handys ab Android 8 (API 26), gebaut für Android 17 (API 37).
+Testgerät ist aktuell ein Samsung Galaxy A55 (Android 17, One UI 9.0).
+
+- Nur Android-Standardschnittstellen, nichts Herstellerspezifisches im Kern.
+- Keine Abhängigkeit von Google Play Services.
+- Berechtigungen je nach Android-Version abfragen.
+- CI testet später auf der ältesten und der neuesten Version im Emulator.
+- Handywechsel: App installieren und Token eingeben, die Aufgaben kommen
+  durch den Abgleich zurück.
+
 ## Speicherort: privates GitHub-Repo
 Der Code liegt öffentlich in `myosotis`, die Aufgaben in einem **privaten**
 Repo `myosotis-daten` als `tasks.json`.
@@ -66,8 +77,9 @@ Jeder endet mit grünen Tests.
 | M5 | Feinschliff | Schlummern, Aktionen in der Benachrichtigung, Widget nach Bedarf |
 
 ## Risiken
-- **Akkusparen** mancher Hersteller verzögert Erinnerungen. Früh auf dem
-  echten Handy testen (M3).
+- **Akkusparen** mancher Hersteller verzögert Erinnerungen, bei Samsung etwa
+  über "Schlafende Apps". Die App weist beim Einrichten auf die Ausnahme hin.
+  Früh auf dem echten Handy testen (M3).
 - **Exakte Alarme** brauchen eine Berechtigung (`SCHEDULE_EXACT_ALARM` oder
   `USE_EXACT_ALARM`).
   [Doku](https://developer.android.com/training/scheduling/alarms)
@@ -77,6 +89,5 @@ Jeder endet mit grünen Tests.
   [Stand prüfen](https://developer.android.com/developer-verification)
 
 ## Offene Fragen
-1. Welches Handy und welche Android-Version?
-2. Stimmt die Annahme zu den Erinnerungen? Gibt es Ruhezeiten?
-3. Hat "bis spätestens" auch eine Uhrzeit oder nur ein Datum?
+1. Stimmt die Annahme zu den Erinnerungen? Gibt es Ruhezeiten?
+2. Hat "bis spätestens" auch eine Uhrzeit oder nur ein Datum?
