@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test
 
 class AppInfoTest {
     @Test
-    fun `title joins name and version`() {
-        assertEquals("Myosotis 1.2.3", AppInfo.title("1.2.3"))
+    fun `message is prefixed with the app name`() {
+        assertEquals("Myosotis: Hallo", AppInfo.message("Hallo"))
     }
 }
