@@ -28,6 +28,7 @@ RUN curl -fsSL -o /tmp/cmdline-tools.zip \
 RUN android --no-metrics --sdk="${ANDROID_HOME}" sdk install \
         platform-tools "platforms/${ANDROID_PLATFORM}" "build-tools/${ANDROID_BUILD_TOOLS}" \
     && test -f "${ANDROID_HOME}/licenses/android-sdk-license" \
+    && chmod -R a+rX "${ANDROID_HOME}" \
     && rm -rf /root/.android
 
 # Das Volume für den Gradle-Cache übernimmt den Besitzer dieses Verzeichnisses.
