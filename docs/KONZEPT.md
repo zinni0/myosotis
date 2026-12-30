@@ -26,7 +26,7 @@ Repo `myosotis-daten` als `tasks.json`.
 
 | Möglichkeit | Bewertung |
 |---|---|
-| **Privates GitHub-Repo** | Empfohlen: PC braucht nur git, Verlauf inklusive, kein Dienst einzurichten |
+| **Privates GitHub-Repo** | Gewählt: PC braucht nur git, Verlauf inklusive, kein Dienst einzurichten |
 | Google Tasks | Keine Priorität, Fälligkeit nur als Datum |
 | Google Drive | OAuth-Einrichtung in der Google Cloud nötig |
 | Firebase | Echte Live-Synchronisation, aber mehr Einrichtung und eigenes PC-Werkzeug |
@@ -87,7 +87,6 @@ denselben Container.
 ## Risiken
 - **Akkusparen** mancher Hersteller verzögert Erinnerungen, bei Samsung etwa
   über "Schlafende Apps". Die App weist beim Einrichten auf die Ausnahme hin.
- 
 - **Exakte Alarme** brauchen eine Berechtigung (`SCHEDULE_EXACT_ALARM` oder
   `USE_EXACT_ALARM`).
   [Doku](https://developer.android.com/training/scheduling/alarms)
