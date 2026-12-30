@@ -31,8 +31,8 @@ RUN android --no-metrics --sdk="${ANDROID_HOME}" sdk install \
     && chmod -R a+rX "${ANDROID_HOME}" \
     && rm -rf /root/.android
 
-# Das Volume für den Gradle-Cache übernimmt den Besitzer dieses Verzeichnisses.
-RUN install -d -o ubuntu -g ubuntu "${GRADLE_USER_HOME}"
+# Die Volumes für Gradle-Cache und Debug-Schlüssel übernehmen den Besitzer dieser Verzeichnisse.
+RUN install -d -o ubuntu -g ubuntu "${GRADLE_USER_HOME}" /home/ubuntu/.android
 
 USER ubuntu
 WORKDIR /workspaces/myosotis

@@ -8,5 +8,8 @@
   "updateRemoteUserUID": false,
   "workspaceFolder": "/workspaces/myosotis",
   "workspaceMount": "type=bind,source=${localWorkspaceFolder},target=/workspaces/myosotis,relabel=shared",
-  "mounts": ["type=volume,source=myosotis-gradle,target=/home/ubuntu/.gradle"]
+  "mounts": [
+    "type=volume,source=myosotis-gradle,target=/home/ubuntu/.gradle",
+    "type=volume,source=myosotis-android,target=/home/ubuntu/.android"
+  ]
 }
