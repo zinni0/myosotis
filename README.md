@@ -32,3 +32,7 @@ Podman eintragen, dann "Reopen in Container" wählen:
 ```json
 "dev.containers.dockerPath": "podman"
 ```
+
+## Lizenz
+
+[Apache 2.0](LICENSE), Copyright 2026 zinni0
