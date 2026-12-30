@@ -1,0 +1,12 @@
+{
+  "name": "myosotis",
+  "build": {
+    "dockerfile": "Containerfile"
+  },
+  "runArgs": ["--userns=keep-id:uid=1000,gid=1000"],
+  "remoteUser": "ubuntu",
+  "updateRemoteUserUID": false,
+  "workspaceFolder": "/workspaces/myosotis",
+  "workspaceMount": "type=bind,source=${localWorkspaceFolder},target=/workspaces/myosotis,relabel=shared",
+  "mounts": ["type=volume,source=myosotis-gradle,target=/home/ubuntu/.gradle"]
+}
