@@ -8,7 +8,7 @@ Myosotis ist das Vergissmeinnicht.
 
 Stand: Das Projektgerüst steht (Build, Tests, CI). Die App und das
 Kommandozeilenwerkzeug haben noch keine nutzbaren Funktionen. Was geplant ist,
-steht in [docs/PLAN.md](docs/PLAN.md).
+steht in [docs/KONZEPT.md](docs/KONZEPT.md).
 
 ## Entwicklung
 
