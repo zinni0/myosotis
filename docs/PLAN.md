@@ -56,20 +56,36 @@ So gibt es die Logik nur einmal, für Handy und PC.
 | `remindFrom` | ab wann erinnert wird |
 | `deadline` | "bis spätestens" |
 | `repeat` | Intervall und Einheit, gerechnet ab Termin oder ab Erledigung |
+| `postponements` | Verlauf der Aufschübe: Zeitpunkt, altes und neues Datum |
 | `doneAt`, `deletedAt`, `updatedAt` | Status und Zusammenführen |
 
 Beim Zusammenführen gewinnt je Aufgabe der neuere `updatedAt`. Gelöschtes
 bleibt als Markierung erhalten, damit es nicht wieder auftaucht.
 
-Erinnerungen (Annahme): ab `remindFrom`, Häufigkeit nach Priorität, dichter
-je näher die `deadline` rückt.
+## Erinnerungen
+- Ab `remindFrom`: niedrige Priorität alle paar Tage, mittlere täglich, hohe
+  mehrmals täglich, dichter kurz vor `deadline`.
+- Ruhezeit von 22 bis 8 Uhr.
+- `deadline` hat immer ein Datum, die Uhrzeit ist freiwillig.
+
+## Aufschieben
+Je Aufgabe ist sichtbar, wie oft sie in den letzten x Wochen aufgeschoben
+wurde, x ist wählbar. Als Aufschub zählt, wenn `remindFrom` oder `deadline`
+nach hinten verlegt wird, nicht das kurze Schlummern einer Benachrichtigung.
+Der Verlauf bleibt bei wiederkehrenden Aufgaben über die Wiederholungen
+erhalten.
+
+## Entwicklungsumgebung
+Alle Werkzeuge (JDK, Android-SDK, Gradle) stecken in einem Dev Container, der
+mit Podman läuft. Auf dem Rechner selbst wird nichts installiert. CI nutzt
+denselben Container.
 
 ## Meilensteine
 Jeder endet mit grünen Tests.
 
 | Nr. | Inhalt | Fertig, wenn |
 |---|---|---|
-| M0 | Android-SDK per Skript, Gradle-Gerüst, Linting, CI | ein Befehl baut und testet alles, auch in GitHub Actions |
+| M0 | Dev Container, Gradle-Gerüst, Linting, CI | ein Befehl baut und testet alles, auch in GitHub Actions |
 | M1 | `core` | Wiederholung, Erinnerungszeiten und Zusammenführen getestet |
 | M2 | `cli` und `myosotis-daten` | Aufgaben lassen sich mit Claude Code pflegen |
 | M3 | App ohne Abgleich | Anlegen, Erledigen und Erinnern, auch nach Neustart |
@@ -87,7 +103,3 @@ Jeder endet mit grünen Tests.
   Apps schrittweise ein, weltweit ab 2027 angekündigt. Installation per ADB
   bleibt laut Google möglich.
   [Stand prüfen](https://developer.android.com/developer-verification)
-
-## Offene Fragen
-1. Stimmt die Annahme zu den Erinnerungen? Gibt es Ruhezeiten?
-2. Hat "bis spätestens" auch eine Uhrzeit oder nur ein Datum?
