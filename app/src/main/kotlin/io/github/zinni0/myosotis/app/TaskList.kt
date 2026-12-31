@@ -4,8 +4,10 @@ import io.github.zinni0.myosotis.core.Task
 import io.github.zinni0.myosotis.core.complete
 import io.github.zinni0.myosotis.core.isPossibleOn
 import io.github.zinni0.myosotis.core.needOrder
+import io.github.zinni0.myosotis.core.reopen
 import io.github.zinni0.myosotis.core.skipToday
 import io.github.zinni0.myosotis.core.startDate
+import io.github.zinni0.myosotis.core.undoLast
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -54,6 +56,20 @@ fun List<Task>.skipToday(
     at: Instant,
     today: LocalDate,
 ): List<Task> = change(id) { it.skipToday(at, today) }
+
+/** Nur solange seit der Aktion nichts geschah, [updatedAt] ist ihr Zeitstempel. */
+fun List<Task>.undo(
+    id: String,
+    updatedAt: Instant,
+    at: Instant,
+): List<Task> = change(id) { if (it.updatedAt == updatedAt) it.undoLast(at) else it }
+
+/** Nur, wenn noch die angezeigte Erledigung [doneAt] gilt. */
+fun List<Task>.reopen(
+    id: String,
+    doneAt: Instant?,
+    at: Instant,
+): List<Task> = change(id) { if (it.doneAt == doneAt) it.reopen(at) else it }
 
 fun List<Task>.delete(
     id: String,

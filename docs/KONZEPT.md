@@ -67,6 +67,7 @@ So gibt es die Logik nur einmal, für Handy und PC.
 | `postponements` | Verlauf der Aufschübe: Zeitpunkt, altes und neues Datum |
 | `postponements.field` | verlegtes Datum: `remindFrom` oder `deadline` |
 | `doneAt`, `deletedAt`, `updatedAt` | Status und Zusammenführen |
+| `undo` | Stand vor den letzten Aktionen, für "Rückgängig" |
 
 Beim Zusammenführen gewinnt je Aufgabe der neuere `updatedAt`. Gelöschtes
 bleibt als Markierung erhalten, damit es nicht wieder auftaucht.
@@ -162,6 +163,8 @@ Regenwarnung, solange draußen Wäsche hängt, und Hinweis auf gute Waschtage.
   "Wenn noch Luft ist" eingeklappt, Erledigt. Kompakte Zeilen mit rundem
   Haken, die Stufe als fünf Punkte, Einstellungen hinter einem Symbol.
 - "Heute nicht" verschiebt nur die laufende Runde und zählt als Aufschub.
+- Erledigen, Abhaken und "Heute nicht" lassen sich rückgängig machen: direkt
+  über die Meldung, später über den Haken unter "Erledigt".
 
 ## Aufschieben
 Je Aufgabe ist sichtbar, wie oft sie in den letzten x Wochen aufgeschoben

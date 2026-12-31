@@ -15,7 +15,8 @@ fun Task.complete(
 ): Task {
     if (isDone || deletedAt != null) return this
     val completed = copy(doneAt = at, updatedAt = at, notBefore = null)
-    return if (repeat == null) completed else completed.advance(repeat, at.atZone(zone).toLocalDate())
+    val result = if (repeat == null) completed else completed.advance(repeat, at.atZone(zone).toLocalDate())
+    return result.remembering(this)
 }
 
 /** Maßgeblich ist die `deadline`, ohne sie `remindFrom`. */

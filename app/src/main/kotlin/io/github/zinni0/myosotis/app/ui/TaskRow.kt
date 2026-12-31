@@ -45,6 +45,8 @@ import io.github.zinni0.myosotis.app.format.formatDate
 import io.github.zinni0.myosotis.app.format.formatDue
 import io.github.zinni0.myosotis.core.Priority
 import io.github.zinni0.myosotis.core.Task
+import io.github.zinni0.myosotis.core.canReopen
+import io.github.zinni0.myosotis.core.canUndoSkip
 
 /** Kompakte Zeile: Haken, Titel, eine Meta-Zeile, Stufe. [checked] zeigt eine erledigte Runde. */
 @Composable
@@ -60,30 +62,34 @@ fun TaskRow(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
     ) {
         Row(Modifier.padding(vertical = 4.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            CheckCircle(task.title, checked) { actions.done(task.id) }
+            CheckCircle(task.title, checked, enabled = !checked || task.canReopen) {
+                if (checked) actions.reopen(task) else actions.done(task.id)
+            }
             Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
                 Title(task.title, checked)
                 MetaLine(task, state, checked)
             }
             if (!checked) LevelDots(task.priority)
-            if (!checked && state.canSkip(task)) SkipMenu(task.title) { actions.skip(task.id) }
+            if (!checked && state.canSkip(task)) RowMenu(task.title, R.string.not_today) { actions.skip(task.id) }
+            if (!checked && task.canUndoSkip) RowMenu(task.title, R.string.undo_skip) { actions.undoSkip(task) }
         }
     }
 }
 
-/** Erledigtes lässt sich nicht wieder öffnen. */
+/** Erneutes Antippen öffnet Erledigtes wieder. */
 @Composable
 private fun CheckCircle(
     title: String,
     checked: Boolean,
+    enabled: Boolean,
     onCheck: () -> Unit,
 ) {
-    val label = stringResource(if (checked) R.string.checked_task else R.string.check_task, title)
+    val label = stringResource(if (checked) R.string.reopen_task else R.string.check_task, title)
     val accent = MaterialTheme.colorScheme.primary
     Box(
         Modifier
             .size(48.dp)
-            .toggleable(value = checked, enabled = !checked, role = Role.Checkbox) { onCheck() }
+            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox) { onCheck() }
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
@@ -178,9 +184,10 @@ private fun LevelDots(priority: Priority) {
 }
 
 @Composable
-private fun SkipMenu(
+private fun RowMenu(
     title: String,
-    onSkip: () -> Unit,
+    action: Int,
+    onAction: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     val label = stringResource(R.string.more_actions, title)
@@ -193,10 +200,10 @@ private fun SkipMenu(
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.not_today)) },
+                text = { Text(stringResource(action)) },
                 onClick = {
                     open = false
-                    onSkip()
+                    onAction()
                 },
             )
         }

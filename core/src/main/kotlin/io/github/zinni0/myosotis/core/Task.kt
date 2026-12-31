@@ -111,6 +111,8 @@ data class Task(
     val doneAt: Instant? = null,
     val deletedAt: Instant? = null,
     val updatedAt: Instant,
+    /** Stand vor der letzten Aktion, für "Rückgängig", siehe [undoLast]. */
+    val undo: Task? = null,
 ) {
     /** Wiederkehrende Aufgaben sind nie erledigt, [doneAt] ist dort die letzte Erledigung. */
     val isDone: Boolean get() = repeat == null && doneAt != null

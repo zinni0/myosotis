@@ -41,7 +41,8 @@ fun Task.skipToday(
     val next = firstPossibleDayFrom(today.plusDays(1))
     val postponement =
         Postponement(at, PostponedField.REMIND_FROM, DueDate(today, remindFrom.time), DueDate(next, remindFrom.time))
-    return copy(notBefore = next, postponements = postponements + postponement, updatedAt = at)
+    val skipped = copy(notBefore = next, postponements = postponements + postponement, updatedAt = at)
+    return skipped.remembering(this)
 }
 
 /** Wie oft in den letzten [weeks] Wochen aufgeschoben wurde. Beide Daten auf einmal zählen einfach. */

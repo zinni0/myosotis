@@ -15,10 +15,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -34,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import io.github.zinni0.myosotis.app.Problem
 import io.github.zinni0.myosotis.app.R
 import io.github.zinni0.myosotis.app.UiState
+import io.github.zinni0.myosotis.app.UndoKind
+import io.github.zinni0.myosotis.app.UndoOffer
 import io.github.zinni0.myosotis.core.DigestTimes
 import io.github.zinni0.myosotis.core.Task
 
@@ -42,6 +50,10 @@ class ListActions(
     val edit: (String) -> Unit = {},
     val done: (String) -> Unit = {},
     val skip: (String) -> Unit = {},
+    val reopen: (Task) -> Unit = {},
+    val undoSkip: (Task) -> Unit = {},
+    val undo: (UndoOffer) -> Unit = {},
+    val undoShown: (UndoOffer) -> Unit = {},
     val weeks: (Int) -> Unit = {},
     val digestTimes: (DigestTimes) -> Unit = {},
 )
@@ -56,7 +68,10 @@ fun TaskListScreen(
     hints: @Composable () -> Unit = {},
 ) {
     var settings by rememberSaveable { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
+    UndoSnackbar(state.undoOffer, snackbar, actions)
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             if (state.problem != Problem.UNREADABLE) {
                 ExtendedFloatingActionButton(onClick = actions.add) { Text(stringResource(R.string.add_task)) }
@@ -66,6 +81,32 @@ fun TaskListScreen(
         TodayContent(state, actions, hints, { settings = true }, Modifier.padding(padding))
     }
     if (settings) SettingsDialog(state, actions) { settings = false }
+}
+
+@Composable
+private fun UndoSnackbar(
+    offer: UndoOffer?,
+    host: SnackbarHostState,
+    actions: ListActions,
+) {
+    if (offer == null) return
+    val message =
+        stringResource(
+            if (offer.kind ==
+                UndoKind.DONE
+            ) {
+                R.string.undo_done
+            } else {
+                R.string.undo_skipped
+            },
+            offer.title,
+        )
+    val label = stringResource(R.string.undo)
+    LaunchedEffect(offer) {
+        val result = host.showSnackbar(message, label, duration = SnackbarDuration.Long)
+        if (result == SnackbarResult.ActionPerformed) actions.undo(offer)
+        actions.undoShown(offer)
+    }
 }
 
 @Composable

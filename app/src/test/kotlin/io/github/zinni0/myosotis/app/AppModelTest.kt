@@ -179,6 +179,45 @@ class AppModelTest {
     }
 
     @Test
+    fun `completing and not today can be undone, also after a restart`() {
+        addTask("gießen")
+        val before = state.tasks.single()
+
+        model.complete(before.id)
+        model.undo(state.undoOffer!!)
+        assertEquals(before.copy(updatedAt = NOW), state.tasks.single())
+
+        model.skipToday(before.id)
+        val restarted = newModel().apply { refresh() }
+        restarted.undoSkip(
+            restarted.state.value.tasks
+                .single(),
+        )
+        assertEquals(
+            before.copy(updatedAt = NOW),
+            restarted.state.value.tasks
+                .single(),
+        )
+    }
+
+    @Test
+    fun `an outdated offer does not undo a later action`() {
+        addTask("gießen")
+        val id = state.tasks.single().id
+        model.skipToday(id)
+        val offer = state.undoOffer!!
+        clock = NOW.plusSeconds(86_400)
+        model.complete(id)
+
+        model.undo(offer)
+
+        assertNotNull(state.tasks.single().doneAt)
+
+        model.reopen(state.tasks.single())
+        assertNull(state.tasks.single().doneAt)
+    }
+
+    @Test
     fun `invalid input keeps the editor open and shows errors`() {
         addTask("")
 

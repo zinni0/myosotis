@@ -97,5 +97,7 @@ fun Task.edit(
             doneAt = doneAt.takeUnless { repeat != null && draft.repeat == null },
         )
     val stamped = if (edited == this) this else edited.copy(updatedAt = at)
-    return stamped.reschedule(at, draft.remindFrom, draft.deadline)
+    // Von Hand verlegte Daten darf "Rückgängig" nicht wieder überschreiben.
+    val kept = if (sameDates && edited.repeat == repeat) stamped else stamped.copy(undo = null)
+    return kept.reschedule(at, draft.remindFrom, draft.deadline)
 }

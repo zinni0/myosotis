@@ -22,6 +22,16 @@ import java.time.ZoneOffset
 
 enum class Problem { UNREADABLE, SAVE_FAILED, DIGEST_TIMES }
 
+enum class UndoKind { DONE, SKIPPED }
+
+/** Angebot, die eben ausgeführte Aktion zurückzunehmen. */
+data class UndoOffer(
+    val taskId: String,
+    val title: String,
+    val updatedAt: Instant,
+    val kind: UndoKind,
+)
+
 /** [id] ist `null` bei einer neuen Aufgabe. */
 data class Editor(
     val id: String?,
@@ -50,6 +60,7 @@ data class UiState(
     val today: LocalDate = LocalDate.MIN,
     val time: LocalTime = LocalTime.MIN,
     val zone: ZoneId = ZoneOffset.UTC,
+    val undoOffer: UndoOffer? = null,
 ) {
     val todayList: TodayList get() = todayList(tasks, today.atTime(time), zone)
 
@@ -133,14 +144,50 @@ class AppModel(
         if (write(id) { it.delete(id, now()) }) close()
     }
 
-    fun complete(id: String) {
-        write(id) { it.complete(id, now(), zone()) }
-    }
+    fun complete(id: String) = offeringUndo(id, UndoKind.DONE) { it.complete(id, now(), zone()) }
 
     fun skipToday(id: String) {
         // Nicht der angezeigte Tag, die App kann über Mitternacht offen gewesen sein.
         val at = now()
-        write(id) { it.skipToday(id, at, at.atZone(zone()).toLocalDate()) }
+        offeringUndo(id, UndoKind.SKIPPED) { it.skipToday(id, at, at.atZone(zone()).toLocalDate()) }
+    }
+
+    /** Aus der Meldung direkt nach der Aktion. */
+    fun undo(offer: UndoOffer) {
+        write(offer.taskId) { it.undo(offer.taskId, offer.updatedAt, now()) }
+    }
+
+    /** Später, etwa über den Haken unter "Erledigt". */
+    fun reopen(task: Task) {
+        write(task.id) { it.reopen(task.id, task.doneAt, now()) }
+    }
+
+    fun undoSkip(task: Task) {
+        write(task.id) { it.undo(task.id, task.updatedAt, now()) }
+    }
+
+    fun dismissUndo(offer: UndoOffer) =
+        mutableState.update {
+            if (it.undoOffer ==
+                offer
+            ) {
+                it.copy(undoOffer = null)
+            } else {
+                it
+            }
+        }
+
+    private fun offeringUndo(
+        id: String,
+        kind: UndoKind,
+        change: (List<Task>) -> List<Task>,
+    ) {
+        val before = state.value.tasks.find { it.id == id }
+        if (!write(id, change)) return
+        val after = state.value.tasks.find { it.id == id } ?: return
+        if (after != before) {
+            mutableState.update { it.copy(undoOffer = UndoOffer(id, after.title, after.updatedAt, kind)) }
+        }
     }
 
     private fun open(editor: Editor?) {
