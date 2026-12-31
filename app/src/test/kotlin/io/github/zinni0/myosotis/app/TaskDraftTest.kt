@@ -6,6 +6,7 @@ import io.github.zinni0.myosotis.core.RepeatBasis
 import io.github.zinni0.myosotis.core.RepeatUnit
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import java.time.DayOfWeek
 
 class TaskDraftTest {
     private val valid = newDraft(due("2026-03-01").date).copy(title = "a")
@@ -48,6 +49,22 @@ class TaskDraftTest {
         assertEquals("a", created.title)
         assertEquals(2, created.repeat?.interval)
         assertEquals(NOW, created.updatedAt)
+    }
+
+    @Test
+    fun `at least one day must be possible`() {
+        assertEquals(setOf(DraftError.DAYS_MISSING), valid.copy(days = emptySet()).errors())
+    }
+
+    @Test
+    fun `only a restriction of the days is stored`() {
+        assertEquals(emptySet<DayOfWeek>(), valid.createTask(NOW).days)
+
+        val edited = task().edit(task().toDraft().copy(days = setOf(DayOfWeek.MONDAY)), NOW)
+
+        assertEquals(setOf(DayOfWeek.MONDAY), edited.days)
+        assertEquals(NOW, edited.updatedAt)
+        assertEquals(setOf(DayOfWeek.MONDAY), edited.toDraft().days)
     }
 
     @Test

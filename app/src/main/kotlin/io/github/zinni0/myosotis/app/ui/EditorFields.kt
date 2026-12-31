@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -31,6 +32,7 @@ import io.github.zinni0.myosotis.app.format.formatTime
 import io.github.zinni0.myosotis.core.DueDate
 import io.github.zinni0.myosotis.core.RepeatBasis
 import io.github.zinni0.myosotis.core.RepeatUnit
+import java.time.DayOfWeek
 
 /** Auswahl genau eines Werts. */
 @Composable
@@ -49,6 +51,27 @@ fun <T> Choice(
                     selected = it == selected,
                     onClick = { onSelect(it) },
                     label = { Text(stringResource(label(it))) },
+                )
+            }
+        }
+    }
+}
+
+/** Abgewählte Tage sind nicht möglich. */
+@Composable
+fun DaysChoice(
+    selected: Set<DayOfWeek>,
+    onChange: (Set<DayOfWeek>) -> Unit,
+) {
+    val names = stringArrayResource(R.array.weekdays)
+    Column {
+        Text(stringResource(R.string.days), style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DayOfWeek.entries.forEach { day ->
+                FilterChip(
+                    selected = day in selected,
+                    onClick = { onChange(if (day in selected) selected - day else selected + day) },
+                    label = { Text(names[day.ordinal]) },
                 )
             }
         }

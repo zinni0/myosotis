@@ -6,6 +6,7 @@ import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -59,3 +60,19 @@ internal object LocalDateSerializer :
     IsoSerializer<LocalDate>("LocalDate", LocalDate::parse, { it.year in SUPPORTED_YEARS })
 
 internal object LocalTimeSerializer : IsoSerializer<LocalTime>("LocalTime", LocalTime::parse)
+
+/** Wochentage als englischer Name in Kleinbuchstaben. */
+internal object DayOfWeekSerializer : KSerializer<DayOfWeek> {
+    override val descriptor = PrimitiveSerialDescriptor("myosotis.DayOfWeek", PrimitiveKind.STRING)
+
+    override fun serialize(
+        encoder: Encoder,
+        value: DayOfWeek,
+    ) = encoder.encodeString(value.name.lowercase())
+
+    override fun deserialize(decoder: Decoder): DayOfWeek {
+        val text = decoder.decodeString()
+        return DayOfWeek.entries.find { it.name.lowercase() == text }
+            ?: throw SerializationException("Unbekannter Wochentag: $text")
+    }
+}

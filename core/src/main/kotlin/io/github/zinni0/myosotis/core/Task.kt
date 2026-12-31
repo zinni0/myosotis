@@ -1,10 +1,16 @@
-@file:UseSerializers(InstantSerializer::class, LocalDateSerializer::class, LocalTimeSerializer::class)
+@file:UseSerializers(
+    InstantSerializer::class,
+    LocalDateSerializer::class,
+    LocalTimeSerializer::class,
+    DayOfWeekSerializer::class,
+)
 
 package io.github.zinni0.myosotis.core
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -94,6 +100,8 @@ data class Task(
     val title: String,
     val notes: String = "",
     val priority: Priority = Priority.NORMAL,
+    /** Wochentage, an denen die Aufgabe möglich ist, ohne Angabe alle. */
+    val days: Set<DayOfWeek> = emptySet(),
     val remindFrom: DueDate,
     val deadline: DueDate? = null,
     val repeat: Repeat? = null,
