@@ -151,7 +151,7 @@ fun PostponementText(
 @Preview(showBackground = true)
 @Composable
 private fun TaskListPreview() {
-    MaterialTheme {
+    MyosotisTheme {
         TaskListScreen(SampleData.state, onAdd = {}, onEdit = {}, onDone = {})
     }
 }
@@ -159,7 +159,7 @@ private fun TaskListPreview() {
 @Preview(showBackground = true)
 @Composable
 private fun UnreadablePreview() {
-    MaterialTheme {
+    MyosotisTheme {
         TaskListScreen(UiState(problem = Problem.UNREADABLE), onAdd = {}, onEdit = {}, onDone = {})
     }
 }

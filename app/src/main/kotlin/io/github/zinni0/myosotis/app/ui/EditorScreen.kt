@@ -141,7 +141,7 @@ private fun DeleteButton(onDelete: () -> Unit) {
 @Preview(showBackground = true, heightDp = 900)
 @Composable
 private fun EditorPreview() {
-    MaterialTheme {
+    MyosotisTheme {
         EditorScreen(SampleData.editor, SampleData.state, actions = EditorActions({}, {}, {}, {}))
     }
 }
