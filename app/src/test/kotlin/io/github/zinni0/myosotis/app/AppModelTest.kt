@@ -129,6 +129,17 @@ class AppModelTest {
     }
 
     @Test
+    fun `done tasks are listed apart from open ones`() {
+        addTask("offen")
+        addTask("fertig")
+
+        model.complete(state.tasks.first { it.title == "fertig" }.id)
+
+        assertEquals(listOf("offen"), state.openTasks.map { it.title })
+        assertEquals(listOf("fertig"), state.doneTasks.map { it.title })
+    }
+
+    @Test
     fun `invalid input keeps the editor open and shows errors`() {
         addTask("")
 

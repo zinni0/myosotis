@@ -34,6 +34,19 @@ class DayPlanTest {
     }
 
     @Test
+    fun `overdue means past the deadline, without one a missed day`() {
+        val noon = today.atTime(12, 0)
+
+        assertEquals(true, open("a", deadline = "2026-12-31").isOverdue(noon))
+        assertEquals(false, open("a", deadline = "2027-01-01").isOverdue(noon))
+        assertEquals(true, task(due("2026-12-01"), due("2027-01-01", "11:00")).isOverdue(noon))
+        assertEquals(true, open("a", remindFrom = "2026-12-31").isOverdue(noon))
+        assertEquals(false, open("a").isOverdue(noon))
+        assertEquals(false, open("a", remindFrom = "2026-12-01", deadline = "2027-02-01").isOverdue(noon))
+        assertEquals(false, open("a", deadline = "2026-12-31").copy(doneAt = Instant.EPOCH).isOverdue(noon))
+    }
+
+    @Test
     fun `at most five tasks are highlighted`() {
         val plan = (1..7).map { open("$it") }.dayPlan(today)
 

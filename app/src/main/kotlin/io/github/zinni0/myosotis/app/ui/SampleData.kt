@@ -40,6 +40,14 @@ internal object SampleData {
                 updatedAt = updatedAt,
             ),
             Task(
+                id = "4",
+                title = "Geburtstagskarte schreiben",
+                priority = Priority.IMPORTANT,
+                remindFrom = DueDate(day.minusWeeks(2)),
+                deadline = DueDate(day),
+                updatedAt = updatedAt,
+            ),
+            Task(
                 id = "3",
                 title = "Paket zur Post bringen",
                 priority = Priority.LATER,

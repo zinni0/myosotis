@@ -5,6 +5,7 @@ import io.github.zinni0.myosotis.core.DigestTimes
 import io.github.zinni0.myosotis.core.Task
 import io.github.zinni0.myosotis.core.daysOpen
 import io.github.zinni0.myosotis.core.isOpen
+import io.github.zinni0.myosotis.core.isOverdue
 import io.github.zinni0.myosotis.core.postponementCount
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 
 enum class Problem { UNREADABLE, SAVE_FAILED, DIGEST_TIMES }
@@ -42,7 +44,13 @@ data class UiState(
     val now: Instant = Instant.EPOCH,
     val digestTimes: DigestTimes = DigestTimes(),
     val today: LocalDate = LocalDate.MIN,
+    val time: LocalTime = LocalTime.MIN,
 ) {
+    val openTasks: List<Task> get() = tasks.filterNot { it.isDone }
+    val doneTasks: List<Task> get() = tasks.filter { it.isDone }
+
+    fun isOverdue(task: Task): Boolean = task.isOverdue(today.atTime(time))
+
     /** Erledigtes liegt nicht mehr. */
     fun daysOpen(task: Task): Int = if (task.isOpen) task.daysOpen(today) else 0
 
@@ -139,8 +147,15 @@ class AppModel(
             when (result) {
                 is StoreResult.Success -> {
                     val time = now()
-                    val today = time.atZone(zone()).toLocalDate()
-                    it.copy(tasks = result.tasks.visible(today), problem = null, now = time, today = today)
+                    val local = time.atZone(zone()).toLocalDateTime()
+                    val today = local.toLocalDate()
+                    it.copy(
+                        tasks = result.tasks.visible(today),
+                        problem = null,
+                        now = time,
+                        today = today,
+                        time = local.toLocalTime(),
+                    )
                 }
 
                 // Der Editor bleibt offen, ein Lesefehler kann vorübergehend sein.

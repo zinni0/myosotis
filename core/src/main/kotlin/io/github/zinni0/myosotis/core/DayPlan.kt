@@ -1,6 +1,8 @@
 package io.github.zinni0.myosotis.core
 
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 
 /** So viele Aufgaben hebt der Tagesplan höchstens hervor. */
@@ -11,6 +13,16 @@ val Task.isOpen: Boolean get() = !isDone && deletedAt == null
 /** Seit wie vielen Tagen die Aufgabe liegt, gezählt ab dem ersten möglichen Tag ab `remindFrom`. */
 fun Task.daysOpen(today: LocalDate): Int =
     maxOf(0, ChronoUnit.DAYS.between(firstPossibleDayFrom(remindFrom.date), today)).toInt()
+
+/**
+ * Die `deadline` ist vorbei, ohne sie zählt ein verpasster Tag.
+ * Eine `deadline` ohne Uhrzeit endet erst mit ihrem Tag.
+ */
+fun Task.isOverdue(now: LocalDateTime): Boolean {
+    if (!isOpen) return false
+    val end = deadline ?: return daysOpen(now.toLocalDate()) > 0
+    return end.date.atTime(end.time ?: LocalTime.MAX) < now
+}
 
 /** 0: heute oder überfällig, 1: bald fällig, 2: sonst. Zählt bis zum letzten möglichen Tag. */
 private fun Task.deadlineRank(today: LocalDate): Int {

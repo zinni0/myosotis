@@ -5,7 +5,6 @@
     <string name="edit_task">Aufgabe bearbeiten</string>
     <string name="no_tasks">Noch keine Aufgaben.</string>
     <string name="done">Erledigt</string>
-    <string name="is_done">Erledigt</string>
     <string name="save">Speichern</string>
     <string name="back">Zurück</string>
     <string name="delete">Löschen</string>
@@ -46,7 +45,7 @@
     <string name="notifications_off">Benachrichtigungen sind ausgeschaltet, es wird nicht erinnert.</string>
     <string name="exact_alarms_off">Ohne Erlaubnis für exakte Alarme kommen Erinnerungen verspätet.</string>
     <string name="allow">Erlauben</string>
-    <string name="postponements_weeks">Aufschübe, Wochen:</string>
+    <string name="postponements_period">Aufschübe %1$s</string>
     <string name="postponed_count">%1$d× aufgeschoben %2$s</string>
     <plurals name="last_weeks">
         <item quantity="one">in der letzten Woche</item>
@@ -74,4 +73,7 @@
         <item quantity="one">seit %1$d Tag offen</item>
         <item quantity="other">seit %1$d Tagen offen</item>
     </plurals>
+    <string name="done_section">Erledigt</string>
+    <string name="overdue">Überfällig</string>
+    <string name="level_value">Stufe %1$d · %2$s</string>
 </resources>
