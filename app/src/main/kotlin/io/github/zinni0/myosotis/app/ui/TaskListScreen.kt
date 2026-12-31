@@ -1,76 +1,180 @@
 package io.github.zinni0.myosotis.app.ui
 
+import android.content.res.Configuration
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.zinni0.myosotis.app.Problem
 import io.github.zinni0.myosotis.app.R
 import io.github.zinni0.myosotis.app.UiState
-import io.github.zinni0.myosotis.app.WEEK_CHOICES
 import io.github.zinni0.myosotis.core.DigestTimes
 import io.github.zinni0.myosotis.core.Task
 
-/** Unten Platz, damit der Knopf die letzte Karte nicht verdeckt. */
+class ListActions(
+    val add: () -> Unit = {},
+    val edit: (String) -> Unit = {},
+    val done: (String) -> Unit = {},
+    val skip: (String) -> Unit = {},
+    val weeks: (Int) -> Unit = {},
+    val digestTimes: (DigestTimes) -> Unit = {},
+)
+
+/** Unten Platz, damit der Knopf die letzte Zeile nicht verdeckt. */
 private val LIST_PADDING = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 88.dp)
 
-private const val DONE_HEADER = "done-header"
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TaskListScreen(
     state: UiState,
-    onAdd: () -> Unit,
-    onEdit: (String) -> Unit,
-    onDone: (String) -> Unit,
-    onWeeks: (Int) -> Unit = {},
-    onDigestTimes: (DigestTimes) -> Unit = {},
+    actions: ListActions,
     hints: @Composable () -> Unit = {},
 ) {
+    var settings by rememberSaveable { mutableStateOf(false) }
     Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }) },
         floatingActionButton = {
             if (state.problem != Problem.UNREADABLE) {
-                ExtendedFloatingActionButton(onClick = onAdd) { Text(stringResource(R.string.add_task)) }
+                ExtendedFloatingActionButton(onClick = actions.add) { Text(stringResource(R.string.add_task)) }
             }
         },
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            ProblemText(state.problem)
-            hints()
-            if (state.problem != Problem.UNREADABLE) DigestTimesRow(state.digestTimes, onDigestTimes)
-            if (state.tasks.isNotEmpty()) WeeksChoice(state.weeks, onWeeks)
-            if (state.tasks.isEmpty() && state.problem == null) {
-                Text(stringResource(R.string.no_tasks), Modifier.padding(16.dp))
-            }
-            TaskList(state, onEdit, onDone)
-        }
+        TodayContent(state, actions, hints, { settings = true }, Modifier.padding(padding))
     }
+    if (settings) SettingsDialog(state, actions) { settings = false }
+}
+
+@Composable
+private fun TodayContent(
+    state: UiState,
+    actions: ListActions,
+    hints: @Composable () -> Unit,
+    onSettings: () -> Unit,
+    modifier: Modifier,
+) {
+    var showRest by rememberSaveable { mutableStateOf(false) }
+    var showLater by rememberSaveable { mutableStateOf(false) }
+    var showDone by rememberSaveable { mutableStateOf(false) }
+    val list = state.todayList
+    LazyColumn(
+        modifier.fillMaxSize(),
+        contentPadding = LIST_PADDING,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item { TodayHeader(state.today, list, onSettings) }
+        item { ProblemText(state.problem) }
+        item { hints() }
+        if (state.problem != Problem.UNREADABLE && list.nothingLeft) {
+            item { Hint(if (state.tasks.isEmpty()) R.string.no_tasks else R.string.nothing_left) }
+        }
+        val rows = Rows(this, state, actions)
+        rows.section(R.string.overdue, list.overdue)
+        rows.section(R.string.today, list.today)
+        rows.folded(R.string.rest_section, list.rest, showRest) { showRest = !showRest }
+        rows.folded(R.string.later_section, list.later, showLater) { showLater = !showLater }
+        rows.folded(R.string.done_section, list.done, showDone, checked = true) { showDone = !showDone }
+    }
+}
+
+/** Fügt Abschnitte mit ihren Zeilen in die Liste ein. */
+private class Rows(
+    private val scope: LazyListScope,
+    private val state: UiState,
+    private val actions: ListActions,
+) {
+    fun section(
+        title: Int,
+        tasks: List<Task>,
+    ) {
+        if (tasks.isEmpty()) return
+        scope.item { SectionTitle(stringResource(title)) }
+        rows(title, tasks, checked = false)
+    }
+
+    /** Eingeklappt, mit Anzahl. */
+    fun folded(
+        title: Int,
+        tasks: List<Task>,
+        open: Boolean,
+        checked: Boolean = false,
+        onToggle: () -> Unit,
+    ) {
+        if (tasks.isEmpty()) return
+        scope.item {
+            FoldTitle(
+                stringResource(R.string.section_count, stringResource(title), tasks.size),
+                open,
+                onToggle,
+            )
+        }
+        if (open) rows(title, tasks, checked)
+    }
+
+    /** Heute Erledigtes kann zugleich unter "Später" stehen, der Schlüssel nennt deshalb den Abschnitt. */
+    private fun rows(
+        section: Int,
+        tasks: List<Task>,
+        checked: Boolean,
+    ) = scope.items(tasks, key = { "$section-${it.id}" }) { TaskRow(it, state, checked, actions) }
+}
+
+@Composable
+private fun SectionTitle(title: String) {
+    Text(
+        title,
+        Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleSmall,
+    )
+}
+
+@Composable
+private fun FoldTitle(
+    title: String,
+    open: Boolean,
+    onToggle: () -> Unit,
+) {
+    val description = stringResource(if (open) R.string.expanded else R.string.collapsed)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onToggle)
+            .semantics { stateDescription = description }
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        Text(if (open) "▾" else "▸", Modifier.clearAndSetSemantics {})
+    }
+}
+
+@Composable
+private fun Hint(text: Int) {
+    Text(stringResource(text), Modifier.padding(4.dp))
 }
 
 @Composable
@@ -82,77 +186,15 @@ fun ProblemText(problem: Problem?) {
             Problem.SAVE_FAILED -> R.string.problem_save_failed
             Problem.DIGEST_TIMES -> R.string.problem_digest_times
         }
-    Text(stringResource(text), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
+    Text(stringResource(text), Modifier.padding(4.dp), color = MaterialTheme.colorScheme.error)
 }
 
-/** Offenes oben, Erledigtes darunter unter eigener Überschrift. */
-@Composable
-private fun TaskList(
-    state: UiState,
-    onEdit: (String) -> Unit,
-    onDone: (String) -> Unit,
-) {
-    LazyColumn(contentPadding = LIST_PADDING, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(state.openTasks, key = Task::id) { TaskCard(it, state, onEdit, onDone) }
-        if (state.doneTasks.isNotEmpty()) {
-            item(key = DONE_HEADER) { SectionHeader(R.string.done_section) }
-            items(state.doneTasks, key = Task::id) { TaskCard(it, state, onEdit, onDone) }
-        }
-    }
-}
-
-@Composable
-private fun SectionHeader(text: Int) {
-    Column(Modifier.padding(top = 16.dp)) {
-        HorizontalDivider()
-        Text(stringResource(text), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
-    }
-}
-
-/** Eine Zeile mit Auswahlmenü, damit nichts umbricht. */
-@Composable
-private fun WeeksChoice(
-    weeks: Int,
-    onSelect: (Int) -> Unit,
-) {
-    var open by remember { mutableStateOf(false) }
-    Box(Modifier.padding(horizontal = 16.dp)) {
-        TextButton(onClick = { open = true }) {
-            Text(stringResource(R.string.postponements_period, lastWeeks(weeks)) + " ▾")
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            WEEK_CHOICES.forEach {
-                DropdownMenuItem(
-                    text = { Text(lastWeeks(it)) },
-                    onClick = {
-                        open = false
-                        onSelect(it)
-                    },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun lastWeeks(weeks: Int) = pluralStringResource(R.plurals.last_weeks, weeks, weeks)
-
-/** Ohne Aufschub bleibt die Zeile weg. */
-@Composable
-fun PostponementText(
-    count: Int,
-    weeks: Int,
-    color: Color = MaterialTheme.colorScheme.tertiary,
-) {
-    if (count == 0) return
-    Text(stringResource(R.string.postponed_count, count, lastWeeks(weeks)), color = color)
-}
-
-@Preview(showBackground = true)
+@Preview(showBackground = true, heightDp = 900)
+@Preview(showBackground = true, heightDp = 900, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun TaskListPreview() {
     MyosotisTheme {
-        TaskListScreen(SampleData.state, onAdd = {}, onEdit = {}, onDone = {})
+        TaskListScreen(SampleData.state, ListActions())
     }
 }
 
@@ -160,6 +202,6 @@ private fun TaskListPreview() {
 @Composable
 private fun UnreadablePreview() {
     MyosotisTheme {
-        TaskListScreen(UiState(problem = Problem.UNREADABLE), onAdd = {}, onEdit = {}, onDone = {})
+        TaskListScreen(UiState(problem = Problem.UNREADABLE), ListActions())
     }
 }

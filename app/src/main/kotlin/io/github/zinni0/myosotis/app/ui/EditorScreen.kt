@@ -118,6 +118,17 @@ private fun TextFields(
     )
 }
 
+/** Ohne Aufschub bleibt die Zeile weg. */
+@Composable
+private fun PostponementText(
+    count: Int,
+    weeks: Int,
+) {
+    if (count == 0) return
+    val text = stringResource(R.string.postponed_count, count, lastWeeks(weeks))
+    Text(text, color = MaterialTheme.colorScheme.tertiary)
+}
+
 @Composable
 fun ErrorText(error: DraftError) {
     Text(stringResource(error.label()), color = MaterialTheme.colorScheme.error)

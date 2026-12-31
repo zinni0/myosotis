@@ -13,15 +13,16 @@ fun MyosotisScreen(
 ) {
     val editor = state.editor
     if (editor == null) {
-        TaskListScreen(
-            state = state,
-            onAdd = model::add,
-            onEdit = model::edit,
-            onDone = model::complete,
-            onWeeks = model::selectWeeks,
-            onDigestTimes = model::selectDigestTimes,
-            hints = hints,
-        )
+        val actions =
+            ListActions(
+                add = model::add,
+                edit = model::edit,
+                done = model::complete,
+                skip = model::skipToday,
+                weeks = model::selectWeeks,
+                digestTimes = model::selectDigestTimes,
+            )
+        TaskListScreen(state, actions, hints)
     } else {
         BackHandler(onBack = model::close)
         EditorScreen(

@@ -135,8 +135,23 @@ class AppModelTest {
 
         model.complete(state.tasks.first { it.title == "fertig" }.id)
 
-        assertEquals(listOf("offen"), state.openTasks.map { it.title })
-        assertEquals(listOf("fertig"), state.doneTasks.map { it.title })
+        assertEquals(listOf("offen"), state.todayList.today.map { it.title })
+        assertEquals(listOf("fertig"), state.todayList.done.map { it.title })
+    }
+
+    @Test
+    fun `not today moves a task to later and counts as postponed`() {
+        addTask("gießen")
+        val id = state.tasks.single().id
+        assertEquals(true, state.canSkip(state.tasks.single()))
+
+        model.skipToday(id)
+
+        val task = state.tasks.single()
+        assertEquals(listOf("gießen"), state.todayList.later.map { it.title })
+        assertEquals(due("2026-03-03").date, state.startsOn(task))
+        assertEquals(1, state.postponements(task))
+        assertEquals(false, state.canSkip(task))
     }
 
     @Test

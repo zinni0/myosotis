@@ -7,6 +7,7 @@ import io.github.zinni0.myosotis.core.daysOpen
 import io.github.zinni0.myosotis.core.isOpen
 import io.github.zinni0.myosotis.core.isOverdue
 import io.github.zinni0.myosotis.core.postponementCount
+import io.github.zinni0.myosotis.core.startDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,6 +16,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 
 enum class Problem { UNREADABLE, SAVE_FAILED, DIGEST_TIMES }
 
@@ -45,9 +47,15 @@ data class UiState(
     val digestTimes: DigestTimes = DigestTimes(),
     val today: LocalDate = LocalDate.MIN,
     val time: LocalTime = LocalTime.MIN,
+    val zone: ZoneId = ZoneOffset.UTC,
 ) {
-    val openTasks: List<Task> get() = tasks.filterNot { it.isDone }
-    val doneTasks: List<Task> get() = tasks.filter { it.isDone }
+    val todayList: TodayList get() = todayList(tasks, today.atTime(time), zone)
+
+    /** "Heute nicht" gibt es nur für das, was schon dran ist. */
+    fun canSkip(task: Task): Boolean = task.isOpen && task.startDate <= today
+
+    /** Ab wann eine spätere Aufgabe dran ist, sonst `null`. */
+    fun startsOn(task: Task): LocalDate? = task.startDate.takeIf { task.isOpen && it > today }
 
     fun isOverdue(task: Task): Boolean = task.isOverdue(today.atTime(time))
 
@@ -124,6 +132,10 @@ class AppModel(
         write(id) { it.complete(id, now(), zone()) }
     }
 
+    fun skipToday(id: String) {
+        write(id) { it.skipToday(id, now(), state.value.today) }
+    }
+
     private fun open(editor: Editor?) {
         memory.editor = editor
         mutableState.update { it.copy(editor = editor) }
@@ -155,6 +167,7 @@ class AppModel(
                         now = time,
                         today = today,
                         time = local.toLocalTime(),
+                        zone = zone(),
                     )
                 }
 
