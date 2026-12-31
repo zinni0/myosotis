@@ -1,0 +1,81 @@
+package io.github.zinni0.myosotis.app
+
+import io.github.zinni0.myosotis.core.PostponedField
+import io.github.zinni0.myosotis.core.Repeat
+import io.github.zinni0.myosotis.core.RepeatBasis
+import io.github.zinni0.myosotis.core.RepeatUnit
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+class TaskDraftTest {
+    private val valid = newDraft(due("2026-03-01").date).copy(title = "a")
+    private val monthly = Repeat(1, RepeatUnit.MONTHS, RepeatBasis.SCHEDULED, monthDay = 31)
+
+    @Test
+    fun `a title is required`() {
+        assertEquals(setOf(DraftError.TITLE_MISSING), valid.copy(title = "  ").errors())
+        assertEquals(emptySet<DraftError>(), valid.errors())
+    }
+
+    @Test
+    fun `remind from must not be after the deadline`() {
+        val late = setOf(DraftError.DEADLINE_BEFORE_REMIND_FROM)
+
+        assertEquals(late, valid.copy(deadline = due("2026-02-28")).errors())
+        assertEquals(
+            late,
+            valid.copy(remindFrom = due("2026-03-01", "10:00"), deadline = due("2026-03-01", "09:00")).errors(),
+        )
+        assertEquals(emptySet<DraftError>(), valid.copy(deadline = due("2026-03-01")).errors())
+        assertEquals(
+            emptySet<DraftError>(),
+            valid.copy(remindFrom = due("2026-03-01", "18:00"), deadline = due("2026-03-01")).errors(),
+        )
+    }
+
+    @Test
+    fun `the interval must be within the limit`() {
+        listOf("", "0", "-1", "x", "${Repeat.MAX_INTERVAL + 1}", "99999999999").forEach {
+            assertEquals(setOf(DraftError.INTERVAL_INVALID), valid.copy(repeat = RepeatDraft(it)).errors(), it)
+        }
+        assertEquals(emptySet<DraftError>(), valid.copy(repeat = RepeatDraft("${Repeat.MAX_INTERVAL}")).errors())
+    }
+
+    @Test
+    fun `a new task takes over the input`() {
+        val created = valid.copy(title = " a ", repeat = RepeatDraft("2")).createTask(NOW)
+
+        assertEquals("a", created.title)
+        assertEquals(2, created.repeat?.interval)
+        assertEquals(NOW, created.updatedAt)
+    }
+
+    @Test
+    fun `an unchanged draft leaves the task alone`() {
+        val task = task(deadline = due("2026-03-31"), repeat = monthly)
+
+        assertEquals(task, task.edit(task.toDraft(), NOW))
+    }
+
+    @Test
+    fun `other changes set updatedAt and keep the month day`() {
+        val task = task(repeat = monthly)
+
+        val edited = task.edit(task.toDraft().copy(notes = "neu"), NOW)
+
+        assertEquals(NOW, edited.updatedAt)
+        assertEquals(31, edited.repeat?.monthDay)
+        assertEquals(emptyList<Any>(), edited.postponements)
+    }
+
+    @Test
+    fun `moving a date later records a postponement and drops the month day`() {
+        val task = task(repeat = monthly)
+
+        val edited = task.edit(task.toDraft().copy(remindFrom = due("2026-04-30")), NOW)
+
+        assertEquals(listOf(PostponedField.REMIND_FROM), edited.postponements.map { it.field })
+        assertEquals(null, edited.repeat?.monthDay)
+        assertEquals(NOW, edited.updatedAt)
+    }
+}
