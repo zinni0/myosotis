@@ -59,6 +59,8 @@ data class Repeat(
     val interval: Int,
     val unit: RepeatUnit,
     val basis: RepeatBasis,
+    /** Gewünschter Tag im Monat, falls ein kürzerer Monat ihn gekürzt hat. */
+    val monthDay: Int? = null,
 ) {
     init {
         require(interval > 0) { "Intervall muss positiv sein: $interval" }
