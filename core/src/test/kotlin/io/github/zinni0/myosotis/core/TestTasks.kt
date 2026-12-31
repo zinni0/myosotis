@@ -16,7 +16,7 @@ internal fun task(
     repeat: Repeat? = null,
 ) = Task(
     id = "1",
-    title = "Blumen gießen",
+    title = "Pflanzen gießen",
     priority = priority,
     remindFrom = remindFrom,
     deadline = deadline,

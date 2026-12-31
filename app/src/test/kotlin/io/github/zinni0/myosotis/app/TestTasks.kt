@@ -25,7 +25,7 @@ internal fun task(
     priority: Priority = Priority.NORMAL,
 ) = Task(
     id = id,
-    title = "Blumen gießen",
+    title = "Pflanzen gießen",
     priority = priority,
     remindFrom = remindFrom,
     deadline = deadline,

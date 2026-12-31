@@ -33,7 +33,7 @@ internal object SampleData {
             ),
             Task(
                 id = "2",
-                title = "Blumen gießen",
+                title = "Pflanzen gießen",
                 notes = "Auch die auf dem Balkon",
                 remindFrom = DueDate(day.plusDays(1)),
                 repeat = Repeat(1, RepeatUnit.WEEKS, RepeatBasis.COMPLETION),
@@ -58,7 +58,16 @@ internal object SampleData {
         )
 
     private val more =
-        listOf("Aufpumpen", "Sortieren", "Reparieren", "Einwerfen", "Spitzen").mapIndexed { index, title ->
+        listOf(
+            "Fahrrad aufpumpen",
+            "Fotos sortieren",
+            "Lampe reparieren",
+            "Brief einwerfen",
+            "Stifte spitzen",
+        ).mapIndexed {
+            index,
+            title,
+            ->
             Task(id = "more$index", title = title, remindFrom = DueDate(day.plusDays(2)), updatedAt = updatedAt)
         }
 
