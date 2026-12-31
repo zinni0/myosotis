@@ -116,6 +116,8 @@ data class Subtask(
     /** Ob er sich abhaken lässt, bevor er dran ist. */
     val early: Boolean = true,
     val doneAt: Instant? = null,
+    /** Haken davor, damit ein versehentlicher ihn nicht verliert. */
+    val previousDoneAt: Instant? = null,
     /** Offen aus der letzten Runde. */
     val carried: Boolean = false,
     /** Ausgefallene Runden vor der laufenden, siehe [missedRounds]. */

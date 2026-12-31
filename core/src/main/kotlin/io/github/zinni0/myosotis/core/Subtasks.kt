@@ -56,7 +56,15 @@ fun Task.checkSubtask(
         if (subtask.once) {
             subtasks - subtask
         } else {
-            subtasks.map { if (it.id == id) it.copy(doneAt = at, carried = false, missed = 0, dueSince = null) else it }
+            subtasks.map {
+                if (it.id ==
+                    id
+                ) {
+                    it.copy(doneAt = at, previousDoneAt = it.doneAt, carried = false, missed = 0, dueSince = null)
+                } else {
+                    it
+                }
+            }
         }
     val checked =
         copy(subtasks = remaining, updatedAt = at).recordMissed(at, missedRounds(subtask, today, zone), id)
@@ -76,7 +84,7 @@ fun Task.uncheckSubtask(
     val before =
         generateSequence(undo) { it.undo }
             .firstNotNullOfOrNull { state -> state.subtasks.find { it.id == id && it.doneAt != current.doneAt } }
-            ?: current.copy(doneAt = null)
+            ?: current.copy(doneAt = current.previousDoneAt, previousDoneAt = null)
     return copy(
         subtasks = subtasks.map { if (it.id == id) before else it },
         missed = missed.filterNot { it.subtaskId == id && it.at == current.doneAt },

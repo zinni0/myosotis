@@ -92,6 +92,17 @@ class SubtasksTest {
     }
 
     @Test
+    fun `without a remembered state the check before stays`() {
+        val first = now.minusSeconds(2_419_200)
+        val task = plants(leaves, cactus.copy(doneAt = first))
+
+        // Etwa nach einer Änderung im Editor.
+        val undone = task.check("cactus").copy(undo = null).uncheckSubtask("cactus", now)
+
+        assertEquals(first, undone.subtasks[1].doneAt)
+    }
+
+    @Test
     fun `blank titles are not added and subtasks survive reading`() {
         val task = plants(leaves, cactus, buy)
 
