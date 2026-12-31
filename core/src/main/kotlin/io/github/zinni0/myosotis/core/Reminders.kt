@@ -25,9 +25,9 @@ private fun rhythm(
 
 private fun Priority.rhythm(urgent: Boolean): Rhythm =
     when (this) {
-        Priority.LOW -> if (urgent) rhythm(1, 9) else rhythm(3, 9)
-        Priority.MEDIUM -> if (urgent) rhythm(1, 9, 17) else rhythm(1, 9)
-        Priority.HIGH -> if (urgent) rhythm(1, 8, 10, 12, 14, 16, 18, 20) else rhythm(1, 9, 13, 17, 21)
+        Priority.LATER, Priority.SOMEDAY -> if (urgent) rhythm(1, 9) else rhythm(3, 9)
+        Priority.IMPORTANT, Priority.NORMAL -> if (urgent) rhythm(1, 9, 17) else rhythm(1, 9)
+        Priority.MUST -> if (urgent) rhythm(1, 8, 10, 12, 14, 16, 18, 20) else rhythm(1, 9, 13, 17, 21)
     }
 
 /**

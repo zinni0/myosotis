@@ -8,9 +8,11 @@ import io.github.zinni0.myosotis.core.RepeatUnit
 
 fun Priority.label(): Int =
     when (this) {
-        Priority.HIGH -> R.string.priority_high
-        Priority.MEDIUM -> R.string.priority_medium
-        Priority.LOW -> R.string.priority_low
+        Priority.MUST -> R.string.priority_must
+        Priority.IMPORTANT -> R.string.priority_important
+        Priority.NORMAL -> R.string.priority_normal
+        Priority.LATER -> R.string.priority_later
+        Priority.SOMEDAY -> R.string.priority_someday
     }
 
 fun RepeatUnit.label(): Int =

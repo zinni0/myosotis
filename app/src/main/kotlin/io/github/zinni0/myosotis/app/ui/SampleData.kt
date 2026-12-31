@@ -25,7 +25,7 @@ internal object SampleData {
             Task(
                 id = "1",
                 title = "Bücher zurückgeben",
-                priority = Priority.HIGH,
+                priority = Priority.MUST,
                 remindFrom = DueDate(day),
                 deadline = DueDate(day.plusWeeks(3), LocalTime.of(18, 0)),
                 postponements = listOf(Postponement(updatedAt, PostponedField.DEADLINE, DueDate(day), DueDate(day))),
@@ -42,7 +42,7 @@ internal object SampleData {
             Task(
                 id = "3",
                 title = "Paket zur Post bringen",
-                priority = Priority.LOW,
+                priority = Priority.LATER,
                 remindFrom = DueDate(day.minusDays(3)),
                 doneAt = updatedAt,
                 updatedAt = updatedAt,

@@ -16,7 +16,7 @@ data class TaskDraft(
     val remindFrom: DueDate,
     val title: String = "",
     val notes: String = "",
-    val priority: Priority = Priority.MEDIUM,
+    val priority: Priority = Priority.NORMAL,
     val deadline: DueDate? = null,
     val repeat: RepeatDraft? = null,
 )

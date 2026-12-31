@@ -37,7 +37,7 @@ class RemindersTest {
     fun `low priority reminds every third day`() {
         assertEquals(
             listOf("2026-03-01T09:00", "2026-03-04T09:00", "2026-03-07T09:00"),
-            task(priority = Priority.LOW).reminders("2026-02-01T00:00", 3),
+            task(priority = Priority.LATER).reminders("2026-02-01T00:00", 3),
         )
     }
 
@@ -53,7 +53,7 @@ class RemindersTest {
     fun `high priority reminds several times a day`() {
         assertEquals(
             listOf("2026-03-01T09:00", "2026-03-01T13:00", "2026-03-01T17:00", "2026-03-01T21:00", "2026-03-02T09:00"),
-            task(priority = Priority.HIGH).reminders("2026-03-01T00:00", 5),
+            task(priority = Priority.MUST).reminders("2026-03-01T00:00", 5),
         )
     }
 
@@ -70,7 +70,7 @@ class RemindersTest {
 
     @Test
     fun `low priority reminds daily before the deadline`() {
-        val task = task(deadline = due("2026-03-10"), priority = Priority.LOW)
+        val task = task(deadline = due("2026-03-10"), priority = Priority.LATER)
 
         assertEquals(
             listOf("2026-03-07T09:00", "2026-03-09T09:00", "2026-03-10T09:00", "2026-03-11T09:00"),
@@ -80,7 +80,7 @@ class RemindersTest {
 
     @Test
     fun `high priority reminds every two hours before the deadline`() {
-        val task = task(deadline = due("2026-03-10"), priority = Priority.HIGH)
+        val task = task(deadline = due("2026-03-10"), priority = Priority.MUST)
 
         assertEquals(
             listOf("2026-03-09T08:00", "2026-03-09T10:00"),

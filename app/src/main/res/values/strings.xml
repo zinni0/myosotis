@@ -15,9 +15,11 @@
     <string name="title">Titel</string>
     <string name="notes">Notizen</string>
     <string name="priority">Priorität</string>
-    <string name="priority_high">Hoch</string>
-    <string name="priority_medium">Mittel</string>
-    <string name="priority_low">Niedrig</string>
+    <string name="priority_must">Muss sein</string>
+    <string name="priority_important">Wichtig</string>
+    <string name="priority_normal">Normal</string>
+    <string name="priority_later">Kann warten</string>
+    <string name="priority_someday">Irgendwann</string>
     <string name="remind_from">Erinnern ab</string>
     <string name="deadline">Bis spätestens</string>
     <string name="remind_from_value">Erinnern ab %1$s</string>
