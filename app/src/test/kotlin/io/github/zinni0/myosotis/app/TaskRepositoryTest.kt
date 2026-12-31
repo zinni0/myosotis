@@ -33,6 +33,16 @@ class TaskRepositoryTest {
     }
 
     @Test
+    fun `a value out of range is not saved`() {
+        repository.update { it + task() }
+
+        val result = repository.update { it + task(id = "2", remindFrom = due("+10000-01-01")) }
+
+        assertEquals(StoreResult.SaveFailed, result)
+        assertEquals(StoreResult.Success(listOf(task())), repository.read())
+    }
+
+    @Test
     fun `a failed save is reported`() {
         val readOnly = directory.resolve("readonly").createDirectory()
         val repository = TaskRepository(TaskStore(readOnly.resolve("tasks.json")))

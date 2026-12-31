@@ -44,6 +44,9 @@ class TaskRepository(
             true
         } catch (_: IOException) {
             false
+        } catch (_: IllegalArgumentException) {
+            // Ein Wert außerhalb dessen, was sich wieder lesen ließe.
+            false
         }
 
     private companion object {

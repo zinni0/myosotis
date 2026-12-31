@@ -25,6 +25,7 @@ object TaskJson {
             explicitNulls = false
         }
 
+    /** Wirft [SerializationException] bei Werten, die sich nicht wieder lesen ließen. */
     fun encode(tasks: List<Task>): String = json.encodeToString(Document(VERSION, tasks)) + "\n"
 
     /**
