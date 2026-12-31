@@ -8,12 +8,19 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 class ManifestTest {
     @Test
+    fun `the window shrinks for the keyboard`() {
+        assertEquals("adjustResize", activity().getAttribute("android:windowSoftInputMode"))
+    }
+
+    @Test
     fun `tapping a notification reuses the open screen`() {
+        assertEquals("singleTop", activity().getAttribute("android:launchMode"))
+    }
+
+    private fun activity(): Element {
         // Tests laufen im Modulverzeichnis.
         val manifest = File("src/main/AndroidManifest.xml")
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(manifest)
-        val activity = document.getElementsByTagName("activity").item(0) as Element
-
-        assertEquals("singleTop", activity.getAttribute("android:launchMode"))
+        return document.getElementsByTagName("activity").item(0) as Element
     }
 }

@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -83,7 +85,9 @@ fun TaskListScreen(
         // Als eigene Leiste unter der Liste verdeckt der Knopf keine Zeile.
         bottomBar = { if (state.problem != Problem.UNREADABLE) AddBar(actions.add) },
     ) { padding ->
-        TodayContent(state, actions, hints, { settings = true }, Modifier.padding(padding))
+        // Die Liste endet über der Tastatur, sonst läge das Eingabefeld darunter.
+        val modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding()
+        TodayContent(state, actions, hints, { settings = true }, modifier)
     }
     if (settings) SettingsDialog(state, actions) { settings = false }
 }
