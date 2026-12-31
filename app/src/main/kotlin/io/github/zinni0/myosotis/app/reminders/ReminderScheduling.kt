@@ -82,8 +82,15 @@ class ReminderScheduling(
         tasks.forEach { task ->
             val state = memory[task.id]
             val missed = state.next != null && state.next <= now
+            // Ein aufgeschobenes Nachholen wartet bis zu seinem Zeitpunkt, der Merker bleibt.
+            val waiting = state.catchUp && state.next != null && !missed
             val pending = state.catchUp || missed || (rebooted && state.shown)
-            if (pending && task.wantsReminder) deliver(task, state, now) else plan(task, now, state.shown)
+            when {
+                !task.wantsReminder -> plan(task, now, state.shown)
+                waiting -> alarms.set(task.id, state.next)
+                pending -> deliver(task, state, now)
+                else -> plan(task, now, state.shown)
+            }
         }
     }
 

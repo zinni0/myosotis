@@ -160,6 +160,19 @@ class ReminderSchedulingTest {
     }
 
     @Test
+    fun `a missed time is not made up before its time on the next possible day`() {
+        store(mondays())
+        scheduling.replan(NOW)
+        scheduling.replan(Instant.parse("2026-03-03T10:00:00Z"))
+        alarms.cancel("1")
+
+        scheduling.replan(Instant.parse("2026-03-09T10:00:00Z"), rebooted = true)
+
+        assertEquals(emptySet<String>(), notifications.shown)
+        assertEquals(mapOf("1" to nextMonday), alarms.set)
+    }
+
+    @Test
     fun `an alarm that arrives on an impossible day is kept`() {
         store(mondays())
 
