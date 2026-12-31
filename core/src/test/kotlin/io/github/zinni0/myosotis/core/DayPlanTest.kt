@@ -47,6 +47,24 @@ class DayPlanTest {
     }
 
     @Test
+    fun `a deadline never ends before the first possible day`() {
+        val monday = setOf(DayOfWeek.MONDAY)
+        val task = task(due("2027-01-02"), due("2027-01-03", "10:00")).copy(days = monday)
+
+        assertEquals(false, task.isOverdue(LocalDate.parse("2027-01-04").atTime(20, 0)))
+        assertEquals(true, task.isOverdue(LocalDate.parse("2027-01-05").atTime(8, 0)))
+        val must = open("must", priority = Priority.MUST)
+        assertEquals(listOf("must", "1"), listOf(task, must).sortedWith(needOrder(today)).ids())
+    }
+
+    @Test
+    fun `a missed day without deadline is not overdue on an impossible day`() {
+        val task = open("a", remindFrom = "2026-12-28").copy(days = setOf(DayOfWeek.MONDAY))
+
+        assertEquals(false, task.isOverdue(today.atTime(12, 0)))
+    }
+
+    @Test
     fun `at most five tasks are highlighted`() {
         val plan = (1..7).map { open("$it") }.dayPlan(today)
 

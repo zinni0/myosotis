@@ -20,14 +20,23 @@ fun Task.daysOpen(today: LocalDate): Int =
  */
 fun Task.isOverdue(now: LocalDateTime): Boolean {
     if (!isOpen) return false
-    val end = deadline ?: return daysOpen(now.toLocalDate()) > 0
-    return end.date.atTime(end.time ?: LocalTime.MAX) < now
+    val deadline = deadline ?: return isPossibleOn(now.toLocalDate()) && daysOpen(now.toLocalDate()) > 0
+    val end = lastDay(deadline.date, deadline.date)
+    // Verschiebt sich das Ende auf einen späteren Tag, gilt dieser ganz.
+    val time = deadline.time.takeIf { end == deadline.date } ?: LocalTime.MAX
+    return end.atTime(time) < now
 }
+
+/** Liegt zwischen `remindFrom` und Fristende kein möglicher Tag, endet die Frist erst am ersten danach. */
+private fun Task.lastDay(
+    deadline: LocalDate,
+    day: LocalDate,
+): LocalDate = if (deadline < remindFrom.date) day else maxOf(day, firstPossibleDayFrom(remindFrom.date))
 
 /** 0: heute oder überfällig, 1: bald fällig, 2: sonst. Zählt bis zum letzten möglichen Tag. */
 private fun Task.deadlineRank(today: LocalDate): Int {
     val end = deadline?.date ?: return 2
-    val left = ChronoUnit.DAYS.between(today, lastPossibleDayUntil(end))
+    val left = ChronoUnit.DAYS.between(today, lastDay(end, lastPossibleDayUntil(end)))
     return when {
         left <= 0 -> 0
         left <= URGENT_DAYS -> 1
