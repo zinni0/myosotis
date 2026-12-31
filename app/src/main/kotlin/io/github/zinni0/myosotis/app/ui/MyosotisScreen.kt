@@ -1,0 +1,24 @@
+package io.github.zinni0.myosotis.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.Composable
+import io.github.zinni0.myosotis.app.AppModel
+import io.github.zinni0.myosotis.app.UiState
+
+@Composable
+fun MyosotisScreen(
+    state: UiState,
+    model: AppModel,
+) {
+    val editor = state.editor
+    if (editor == null) {
+        TaskListScreen(state, onAdd = model::add, onEdit = model::edit, onDone = model::complete)
+    } else {
+        BackHandler(onBack = model::close)
+        EditorScreen(
+            editor = editor,
+            problem = state.problem,
+            actions = EditorActions(model::change, model::save, model::close, model::delete),
+        )
+    }
+}

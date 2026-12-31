@@ -1,0 +1,82 @@
+package io.github.zinni0.myosotis.app
+
+import io.github.zinni0.myosotis.core.Task
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import java.time.Instant
+import java.time.ZoneId
+
+enum class Problem { UNREADABLE, SAVE_FAILED }
+
+/** [id] ist `null` bei einer neuen Aufgabe. */
+data class Editor(
+    val id: String?,
+    val draft: TaskDraft,
+    val showErrors: Boolean = false,
+)
+
+data class UiState(
+    val tasks: List<Task> = emptyList(),
+    val problem: Problem? = null,
+    val editor: Editor? = null,
+)
+
+/** Zustand der Oberfläche und was die Bedienung daran ändert. */
+class AppModel(
+    private val repository: TaskRepository,
+    private val now: () -> Instant,
+    private val zone: () -> ZoneId,
+) {
+    private val mutableState = MutableStateFlow(UiState())
+    val state: StateFlow<UiState> = mutableState.asStateFlow()
+
+    fun refresh() {
+        show(repository.read())
+    }
+
+    fun add() = open(Editor(null, newDraft(now().atZone(zone()).toLocalDate())))
+
+    fun edit(id: String) {
+        val task = state.value.tasks.find { it.id == id } ?: return
+        open(Editor(id, task.toDraft()))
+    }
+
+    fun change(draft: TaskDraft) = mutableState.update { it.copy(editor = it.editor?.copy(draft = draft)) }
+
+    fun close() = mutableState.update { it.copy(editor = null) }
+
+    fun save() {
+        val editor = state.value.editor ?: return
+        if (editor.draft.errors().isNotEmpty()) {
+            open(editor.copy(showErrors = true))
+        } else if (write { it.save(editor.id, editor.draft, now()) }) {
+            close()
+        }
+    }
+
+    fun delete() {
+        val id = state.value.editor?.id ?: return
+        if (write { it.delete(id, now()) }) close()
+    }
+
+    fun complete(id: String) {
+        write { it.complete(id, now(), zone()) }
+    }
+
+    private fun open(editor: Editor) = mutableState.update { it.copy(editor = editor) }
+
+    private fun write(change: (List<Task>) -> List<Task>): Boolean = show(repository.update(change))
+
+    private fun show(result: StoreResult): Boolean {
+        mutableState.update {
+            when (result) {
+                is StoreResult.Success -> it.copy(tasks = result.tasks.visible(), problem = null)
+                StoreResult.Unreadable -> UiState(problem = Problem.UNREADABLE)
+                StoreResult.SaveFailed -> it.copy(problem = Problem.SAVE_FAILED)
+            }
+        }
+        return result is StoreResult.Success
+    }
+}
