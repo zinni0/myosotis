@@ -47,8 +47,10 @@ class AppModel(
     private val zone: () -> ZoneId,
     private val reminders: ReminderScheduling,
     private val setting: WeeksSetting,
+    private val memory: EditorMemory,
 ) {
-    private val mutableState = MutableStateFlow(UiState(weeks = setting.weeks ?: DEFAULT_WEEKS))
+    private val mutableState =
+        MutableStateFlow(UiState(editor = memory.editor, weeks = setting.weeks ?: DEFAULT_WEEKS))
     val state: StateFlow<UiState> = mutableState.asStateFlow()
 
     fun refresh() {
@@ -67,9 +69,12 @@ class AppModel(
         open(Editor(id, task.toDraft()))
     }
 
-    fun change(draft: TaskDraft) = mutableState.update { it.copy(editor = it.editor?.copy(draft = draft)) }
+    fun change(draft: TaskDraft) {
+        val editor = state.value.editor ?: return
+        open(editor.copy(draft = draft))
+    }
 
-    fun close() = mutableState.update { it.copy(editor = null) }
+    fun close() = open(null)
 
     fun save() {
         val editor = state.value.editor ?: return
@@ -89,7 +94,10 @@ class AppModel(
         write(id) { it.complete(id, now(), zone()) }
     }
 
-    private fun open(editor: Editor) = mutableState.update { it.copy(editor = editor) }
+    private fun open(editor: Editor?) {
+        memory.editor = editor
+        mutableState.update { it.copy(editor = editor) }
+    }
 
     /** Eine Benachrichtigung zur geänderten Aufgabe [id] ist veraltet. */
     private fun write(
@@ -108,7 +116,10 @@ class AppModel(
         mutableState.update {
             when (result) {
                 is StoreResult.Success -> it.copy(tasks = result.tasks.visible(), problem = null, now = now())
-                StoreResult.Unreadable -> UiState(problem = Problem.UNREADABLE, weeks = it.weeks)
+
+                // Der Editor bleibt offen, ein Lesefehler kann vorübergehend sein.
+                StoreResult.Unreadable -> it.copy(tasks = emptyList(), problem = Problem.UNREADABLE)
+
                 StoreResult.SaveFailed -> it.copy(problem = Problem.SAVE_FAILED)
             }
         }

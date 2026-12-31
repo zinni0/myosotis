@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import kotlin.io.path.deleteExisting
 import kotlin.io.path.writeText
 
 class AppModelTest {
@@ -20,10 +21,17 @@ class AppModelTest {
             override var weeks: Int? = null
         }
 
-    private val model by lazy {
+    private val editorMemory =
+        object : EditorMemory {
+            override var editor: Editor? = null
+        }
+
+    private val model by lazy { newModel() }
+
+    private fun newModel(): AppModel {
         val repository = TaskRepository(TaskStore(directory.resolve("tasks.json")))
         val reminders = ReminderScheduling(repository, alarms, FakeNotifications(), FakeMemory(), { ZONE })
-        AppModel(repository, { NOW }, { ZONE }, reminders, setting)
+        return AppModel(repository, { NOW }, { ZONE }, reminders, setting, editorMemory)
     }
 
     private val state get() = model.state.value
@@ -94,6 +102,32 @@ class AppModelTest {
         model.refresh()
 
         assertEquals(Problem.UNREADABLE, state.problem)
+    }
+
+    @Test
+    fun `the draft survives the end of the process`() {
+        model.add()
+        model.change(state.editor!!.draft.copy(title = "halb fertig"))
+
+        assertEquals(state.editor, newModel().state.value.editor)
+
+        model.close()
+        assertNull(newModel().state.value.editor)
+    }
+
+    @Test
+    fun `a passing read error keeps the draft`() {
+        model.add()
+        val file = directory.resolve("tasks.json")
+        file.writeText("kaputt")
+        model.refresh()
+        assertNotNull(state.editor)
+        assertEquals(Problem.UNREADABLE, state.problem)
+
+        file.deleteExisting()
+        model.refresh()
+        assertNull(state.problem)
+        assertNotNull(state.editor)
     }
 
     @Test
