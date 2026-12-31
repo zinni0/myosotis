@@ -30,6 +30,7 @@ import io.github.zinni0.myosotis.app.Problem
 import io.github.zinni0.myosotis.app.R
 import io.github.zinni0.myosotis.app.UiState
 import io.github.zinni0.myosotis.app.WEEK_CHOICES
+import io.github.zinni0.myosotis.app.format.formatDue
 import io.github.zinni0.myosotis.core.Task
 
 /** Platz, damit der Knopf die letzte Zeile nicht verdeckt. */

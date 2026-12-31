@@ -1,8 +1,6 @@
-package io.github.zinni0.myosotis.app
+package io.github.zinni0.myosotis.app.format
 
-import io.github.zinni0.myosotis.app.ui.formatDue
-import io.github.zinni0.myosotis.app.ui.pickerDate
-import io.github.zinni0.myosotis.app.ui.toPickerMillis
+import io.github.zinni0.myosotis.app.due
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 

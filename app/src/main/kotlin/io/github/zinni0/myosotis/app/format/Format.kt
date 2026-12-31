@@ -1,4 +1,4 @@
-package io.github.zinni0.myosotis.app.ui
+package io.github.zinni0.myosotis.app.format
 
 import io.github.zinni0.myosotis.core.DueDate
 import java.time.LocalDate

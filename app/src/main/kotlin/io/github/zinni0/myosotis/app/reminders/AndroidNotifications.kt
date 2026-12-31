@@ -8,7 +8,7 @@ import android.content.Context
 import android.content.Intent
 import io.github.zinni0.myosotis.app.MainActivity
 import io.github.zinni0.myosotis.app.R
-import io.github.zinni0.myosotis.app.ui.formatDue
+import io.github.zinni0.myosotis.app.format.formatDue
 import io.github.zinni0.myosotis.core.Task
 
 private const val CHANNEL = "reminders"
