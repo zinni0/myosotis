@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalTime
 import kotlin.io.path.deleteExisting
@@ -164,6 +165,16 @@ class AppModelTest {
         model.skipToday(state.tasks.single().id)
 
         assertEquals(due("2026-03-04").date, state.tasks.single().notBefore)
+    }
+
+    @Test
+    fun `not today is not offered on an impossible day`() {
+        // Der 2. März 2026 ist ein Montag.
+        model.add()
+        model.change(state.editor!!.draft.copy(title = "a", days = setOf(DayOfWeek.FRIDAY)))
+        model.save()
+
+        assertEquals(false, state.canSkip(state.tasks.single()))
     }
 
     @Test

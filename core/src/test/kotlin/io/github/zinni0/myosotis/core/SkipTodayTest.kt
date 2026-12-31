@@ -49,6 +49,8 @@ class SkipTodayTest {
 
         assertEquals(skipped, skipped.skipToday(now, friday))
         assertEquals(weekly, weekly.skipToday(now, friday.minusDays(1)))
+        // Samstag ist kein möglicher Tag.
+        assertEquals(weekly, weekly.skipToday(now, friday.plusDays(1)))
     }
 
     @Test

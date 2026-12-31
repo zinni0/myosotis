@@ -37,7 +37,7 @@ fun Task.skipToday(
     at: Instant,
     today: LocalDate,
 ): Task {
-    if (!isOpen || startDate > today) return this
+    if (!isOpen || startDate > today || !isPossibleOn(today)) return this
     val next = firstPossibleDayFrom(today.plusDays(1))
     val postponement =
         Postponement(at, PostponedField.REMIND_FROM, DueDate(today, remindFrom.time), DueDate(next, remindFrom.time))

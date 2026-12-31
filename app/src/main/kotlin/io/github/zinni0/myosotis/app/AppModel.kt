@@ -6,6 +6,7 @@ import io.github.zinni0.myosotis.core.Task
 import io.github.zinni0.myosotis.core.daysOpen
 import io.github.zinni0.myosotis.core.isOpen
 import io.github.zinni0.myosotis.core.isOverdue
+import io.github.zinni0.myosotis.core.isPossibleOn
 import io.github.zinni0.myosotis.core.postponementCount
 import io.github.zinni0.myosotis.core.startDate
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,8 +52,8 @@ data class UiState(
 ) {
     val todayList: TodayList get() = todayList(tasks, today.atTime(time), zone)
 
-    /** "Heute nicht" gibt es nur für das, was schon dran ist. */
-    fun canSkip(task: Task): Boolean = task.isOpen && task.startDate <= today
+    /** "Heute nicht" gibt es nur für das, was heute dran und möglich ist. */
+    fun canSkip(task: Task): Boolean = task.isOpen && task.startDate <= today && task.isPossibleOn(today)
 
     /** Ab wann eine spätere Aufgabe dran ist, sonst `null`. */
     fun startsOn(task: Task): LocalDate? = task.startDate.takeIf { task.isOpen && it > today }
