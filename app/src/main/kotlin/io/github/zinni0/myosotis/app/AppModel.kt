@@ -193,7 +193,7 @@ class AppModel(
         id: String,
         subtaskId: String,
     ) {
-        write(id) { it.uncheckSubtask(id, subtaskId, now()) }
+        write(null) { it.uncheckSubtask(id, subtaskId, now()) }
     }
 
     fun addSubtask(
@@ -205,16 +205,16 @@ class AppModel(
 
     /** Aus der Meldung direkt nach der Aktion. */
     fun undo(offer: UndoOffer) {
-        write(offer.taskId) { it.undo(offer.taskId, offer.updatedAt, now()) }
+        write(null) { it.undo(offer.taskId, offer.updatedAt, now()) }
     }
 
     /** Später, etwa über den Haken unter "Erledigt". */
     fun reopen(task: Task) {
-        write(task.id) { it.reopen(task.id, task.doneAt, now()) }
+        write(null) { it.reopen(task.id, task.doneAt, now()) }
     }
 
     fun undoSkip(task: Task) {
-        write(task.id) { it.undo(task.id, task.updatedAt, now()) }
+        write(null) { it.undo(task.id, task.updatedAt, now()) }
     }
 
     fun dismissUndo(offer: UndoOffer) =
@@ -235,11 +235,16 @@ class AppModel(
         change: (List<Task>) -> List<Task>,
     ) {
         val before = state.value.tasks.find { it.id == id }
-        if (!write(id, change)) return
+        // Ein einzelner Haken lässt die Erinnerung der Aufgabe bestehen.
+        if (!write(id.takeUnless { kind == UndoKind.CHECKED }, change)) return
         val after = state.value.tasks.find { it.id == id } ?: return
         if (after == before) return
         // Hat der Haken die Runde erledigt, sagt die Meldung das.
         val completed = kind == UndoKind.CHECKED && after.doneAt != before?.doneAt
+        if (completed) {
+            reminders.dismiss(id)
+            reminders.replan(now())
+        }
         val offer =
             if (completed || subtaskTitle == null) {
                 UndoOffer(id, after.title, after.updatedAt, if (completed) UndoKind.DONE else kind)

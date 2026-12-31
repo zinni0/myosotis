@@ -37,13 +37,14 @@ class AppModelTest {
         }
 
     private var clock = NOW
+    private val notifications = FakeNotifications()
 
     private val model by lazy { newModel() }
 
     private fun newModel(): AppModel {
         val repository = TaskRepository(TaskStore(directory.resolve("tasks.json")))
         val reminders =
-            ReminderScheduling(repository, alarms, FakeNotifications(), FakeMemory(), { ZONE }, digestSetting::times)
+            ReminderScheduling(repository, alarms, notifications, FakeMemory(), { ZONE }, digestSetting::times)
         return AppModel(repository, { clock }, { ZONE }, reminders, setting, editorMemory, digestSetting)
     }
 
@@ -248,6 +249,32 @@ class AppModelTest {
                 .subtasks
                 .map { it.title },
         )
+    }
+
+    @Test
+    fun `a notification stays until the round is done`() {
+        addTask("gießen")
+        val id = state.tasks.single().id
+        model.addSubtask(id, "Kakteen")
+        model.addSubtask(id, "Farn")
+        val (cactus, fern) = state.tasks.single().subtasks
+        notifications.shown += id
+
+        model.checkSubtask(id, cactus.id)
+        model.undo(state.undoOffer!!)
+        model.uncheckSubtask(id, cactus.id)
+        assertEquals(setOf(id), notifications.shown)
+
+        model.checkSubtask(
+            id,
+            state.tasks
+                .single()
+                .subtasks
+                .first()
+                .id,
+        )
+        model.checkSubtask(id, fern.id)
+        assertEquals(emptySet<String>(), notifications.shown)
     }
 
     @Test
