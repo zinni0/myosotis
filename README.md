@@ -28,6 +28,10 @@ automatisch bestätigt.
 
 Die APK liegt danach unter `app/build/outputs/apk/debug/`.
 
+Die Oberfläche lässt sich ohne Handy ansehen: in Android Studio
+`MainActivity.kt` öffnen und auf "Split" oder "Design" umschalten (Compose
+Preview).
+
 Für VS Code mit der Erweiterung "Dev Containers" in den Benutzereinstellungen
 Podman eintragen, dann "Reopen in Container" wählen:
 
