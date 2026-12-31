@@ -11,7 +11,7 @@ private val QUIET_FROM = LocalTime.of(22, 0)
 private val QUIET_UNTIL = LocalTime.of(8, 0)
 
 /** So viele Tage vor der `deadline` wird dichter erinnert, danach ebenso. */
-private const val URGENT_DAYS = 2L
+internal const val URGENT_DAYS = 2L
 
 private data class Rhythm(
     val everyDays: Int,
