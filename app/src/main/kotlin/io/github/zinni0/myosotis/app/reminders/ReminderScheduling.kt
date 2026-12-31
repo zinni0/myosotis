@@ -7,13 +7,15 @@ import io.github.zinni0.myosotis.core.Digest
 import io.github.zinni0.myosotis.core.DigestTimes
 import io.github.zinni0.myosotis.core.Task
 import io.github.zinni0.myosotis.core.dayPlan
+import io.github.zinni0.myosotis.core.firstPossibleDayFrom
 import io.github.zinni0.myosotis.core.isOpen
-import io.github.zinni0.myosotis.core.isPossibleOn
 import io.github.zinni0.myosotis.core.nextReminder
 import io.github.zinni0.myosotis.core.outsideQuietHours
 import io.github.zinni0.myosotis.core.remindsIndividually
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 
 /** Je Aufgabe höchstens ein Alarm. */
@@ -68,7 +70,7 @@ class ReminderScheduling(
             val state = memory[task.id]
             val missed = state.next != null && state.next <= now
             val pending = state.catchUp || missed || (rebooted && state.shown)
-            if (pending && task.mayNotify(now)) catchUp(task, state, now) else plan(task, now, state.shown)
+            if (pending && task.wantsReminder) deliver(task, state, now) else plan(task, now, state.shown)
         }
     }
 
@@ -89,9 +91,10 @@ class ReminderScheduling(
         now: Instant,
     ) {
         val task = tasks()?.find { it.id == taskId } ?: return
-        if (task.mayNotify(now)) notifications.show(task)
         // Kommt der Alarm etwas zu früh, darf nicht derselbe Zeitpunkt erneut geplant werden.
-        plan(task, maxOf(now, scheduledAt), shown = true)
+        val time = maxOf(now, scheduledAt)
+        val state = memory[taskId]
+        if (task.wantsReminder) deliver(task, state, time) else plan(task, time, state.shown)
     }
 
     /** Die Aufgabe wurde geändert, Gezeigtes und Verpasstes sind damit überholt. */
@@ -140,14 +143,14 @@ class ReminderScheduling(
         memory[DIGEST] = ReminderState(next)
     }
 
-    /** In der Ruhezeit wartet das Nachholen auf deren Ende. */
-    private fun catchUp(
+    /** Zeigt die Erinnerung, in der Ruhezeit und an unmöglichen Tagen wartet sie auf den nächsten Zeitpunkt. */
+    private fun deliver(
         task: Task,
         state: ReminderState,
         now: Instant,
     ) {
         val time = now.atZone(zone()).toLocalDateTime()
-        val allowed = outsideQuietHours(time)
+        val allowed = task.allowedFrom(time)
         if (allowed == time) {
             notifications.show(task)
             plan(task, now, shown = true)
@@ -156,6 +159,16 @@ class ReminderScheduling(
             alarms.set(task.id, at)
             memory[task.id] = state.copy(next = at, catchUp = true)
         }
+    }
+
+    /** [time] selbst oder, an einem späteren Tag, dessen Uhrzeit aus `remindFrom`. */
+    private fun Task.allowedFrom(time: LocalDateTime): LocalDateTime {
+        val awake = outsideQuietHours(time)
+        val day = firstPossibleDayFrom(awake.toLocalDate())
+        if (day == awake.toLocalDate()) return awake
+        val usual = outsideQuietHours(day.atTime(remindFrom.time ?: LocalTime.MIN))
+        // Eine Uhrzeit am späten Abend fiele sonst auf den Folgetag.
+        return if (usual.toLocalDate() == day) usual else outsideQuietHours(day.atStartOfDay())
     }
 
     private fun plan(
@@ -172,6 +185,5 @@ class ReminderScheduling(
         }
     }
 
-    private fun Task.mayNotify(now: Instant): Boolean =
-        isOpen && remindsIndividually && isPossibleOn(now.atZone(zone()).toLocalDate())
+    private val Task.wantsReminder: Boolean get() = isOpen && remindsIndividually
 }

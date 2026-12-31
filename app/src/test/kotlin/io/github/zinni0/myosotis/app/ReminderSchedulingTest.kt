@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import java.time.DayOfWeek
 import java.time.Instant
 import kotlin.io.path.writeText
 
@@ -136,6 +137,36 @@ class ReminderSchedulingTest {
             assertEquals(it, ReminderState.decode(it.encode()))
         }
         assertEquals(ReminderState(), ReminderState.decode("kaputt"))
+    }
+
+    /** Der 2. März 2026 ist ein Montag, die Aufgabe meldet sich nur montags um 15 Uhr. */
+    private fun mondays() = task(remindFrom = due("2026-03-02", "15:00")).copy(days = setOf(DayOfWeek.MONDAY))
+
+    private val nextMonday = Instant.parse("2026-03-09T15:00:00Z")
+
+    @Test
+    fun `a missed time waits for the next possible day`() {
+        store(mondays())
+        scheduling.replan(NOW)
+        val tuesday = Instant.parse("2026-03-03T10:00:00Z")
+
+        scheduling.replan(tuesday)
+        scheduling.replan(tuesday.plusSeconds(60))
+        assertEquals(emptySet<String>(), notifications.shown)
+        assertEquals(mapOf("1" to nextMonday), alarms.set)
+
+        scheduling.onAlarm("1", nextMonday, nextMonday)
+        assertEquals(setOf("1"), notifications.shown)
+    }
+
+    @Test
+    fun `an alarm that arrives on an impossible day is kept`() {
+        store(mondays())
+
+        scheduling.onAlarm("1", Instant.parse("2026-03-02T15:00:00Z"), Instant.parse("2026-03-03T08:00:00Z"))
+
+        assertEquals(emptySet<String>(), notifications.shown)
+        assertEquals(mapOf("1" to nextMonday), alarms.set)
     }
 
     private val evening = Instant.parse("2026-03-02T18:00:00Z")
