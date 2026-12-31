@@ -35,13 +35,15 @@ class AppModelTest {
             override var times = DigestTimes()
         }
 
+    private var clock = NOW
+
     private val model by lazy { newModel() }
 
     private fun newModel(): AppModel {
         val repository = TaskRepository(TaskStore(directory.resolve("tasks.json")))
         val reminders =
             ReminderScheduling(repository, alarms, FakeNotifications(), FakeMemory(), { ZONE }, digestSetting::times)
-        return AppModel(repository, { NOW }, { ZONE }, reminders, setting, editorMemory, digestSetting)
+        return AppModel(repository, { clock }, { ZONE }, reminders, setting, editorMemory, digestSetting)
     }
 
     private val state get() = model.state.value
@@ -152,6 +154,16 @@ class AppModelTest {
         assertEquals(due("2026-03-03").date, state.startsOn(task))
         assertEquals(1, state.postponements(task))
         assertEquals(false, state.canSkip(task))
+    }
+
+    @Test
+    fun `not today counts from the current day, not the shown one`() {
+        addTask("gießen")
+        clock = NOW.plusSeconds(86_400)
+
+        model.skipToday(state.tasks.single().id)
+
+        assertEquals(due("2026-03-04").date, state.tasks.single().notBefore)
     }
 
     @Test

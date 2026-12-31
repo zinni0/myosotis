@@ -133,7 +133,9 @@ class AppModel(
     }
 
     fun skipToday(id: String) {
-        write(id) { it.skipToday(id, now(), state.value.today) }
+        // Nicht der angezeigte Tag, die App kann über Mitternacht offen gewesen sein.
+        val at = now()
+        write(id) { it.skipToday(id, at, at.atZone(zone()).toLocalDate()) }
     }
 
     private fun open(editor: Editor?) {
