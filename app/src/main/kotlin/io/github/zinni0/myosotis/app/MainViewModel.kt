@@ -9,5 +9,11 @@ import java.time.ZoneId
 class MainViewModel(
     application: Application,
 ) : AndroidViewModel(application) {
-    val model = AppModel(application.taskRepository(), Instant::now, ZoneId::systemDefault)
+    val model =
+        AppModel(
+            application.taskRepository(),
+            Instant::now,
+            ZoneId::systemDefault,
+            application.reminderScheduling(),
+        )
 }

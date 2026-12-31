@@ -1,5 +1,6 @@
 package io.github.zinni0.myosotis.app
 
+import io.github.zinni0.myosotis.app.reminders.ReminderScheduling
 import io.github.zinni0.myosotis.core.Task
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,12 +29,13 @@ class AppModel(
     private val repository: TaskRepository,
     private val now: () -> Instant,
     private val zone: () -> ZoneId,
+    private val reminders: ReminderScheduling,
 ) {
     private val mutableState = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = mutableState.asStateFlow()
 
     fun refresh() {
-        show(repository.read())
+        if (show(repository.read())) reminders.replan(now())
     }
 
     fun add() = open(Editor(null, newDraft(now().atZone(zone()).toLocalDate())))
@@ -51,23 +53,34 @@ class AppModel(
         val editor = state.value.editor ?: return
         if (editor.draft.errors().isNotEmpty()) {
             open(editor.copy(showErrors = true))
-        } else if (write { it.save(editor.id, editor.draft, now()) }) {
+        } else if (write(editor.id) { it.save(editor.id, editor.draft, now()) }) {
             close()
         }
     }
 
     fun delete() {
         val id = state.value.editor?.id ?: return
-        if (write { it.delete(id, now()) }) close()
+        if (write(id) { it.delete(id, now()) }) close()
     }
 
     fun complete(id: String) {
-        write { it.complete(id, now(), zone()) }
+        write(id) { it.complete(id, now(), zone()) }
     }
 
     private fun open(editor: Editor) = mutableState.update { it.copy(editor = editor) }
 
-    private fun write(change: (List<Task>) -> List<Task>): Boolean = show(repository.update(change))
+    /** Eine Benachrichtigung zur geänderten Aufgabe [id] ist veraltet. */
+    private fun write(
+        id: String?,
+        change: (List<Task>) -> List<Task>,
+    ): Boolean {
+        val saved = show(repository.update(change))
+        if (saved) {
+            id?.let(reminders::dismiss)
+            reminders.replan(now())
+        }
+        return saved
+    }
 
     private fun show(result: StoreResult): Boolean {
         mutableState.update {

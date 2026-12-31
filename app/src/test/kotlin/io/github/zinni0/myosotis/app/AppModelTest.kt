@@ -1,5 +1,6 @@
 package io.github.zinni0.myosotis.app
 
+import io.github.zinni0.myosotis.app.reminders.ReminderScheduling
 import io.github.zinni0.myosotis.core.TaskStore
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -13,8 +14,11 @@ class AppModelTest {
     @TempDir
     lateinit var directory: Path
 
+    private val alarms = FakeAlarms()
+
     private val model by lazy {
-        AppModel(TaskRepository(TaskStore(directory.resolve("tasks.json"))), { NOW }, { ZONE })
+        val repository = TaskRepository(TaskStore(directory.resolve("tasks.json")))
+        AppModel(repository, { NOW }, { ZONE }, ReminderScheduling(repository, alarms, FakeNotifications(), { ZONE }))
     }
 
     private val state get() = model.state.value
@@ -43,6 +47,17 @@ class AppModelTest {
         model.delete()
         assertEquals(emptyList<Any>(), state.tasks)
         assertNull(state.editor)
+    }
+
+    @Test
+    fun `alarms follow the tasks`() {
+        addTask("neu")
+        val id = state.tasks.single().id
+        assertEquals(setOf(id), alarms.set.keys)
+
+        model.complete(id)
+
+        assertEquals(emptySet<String>(), alarms.set.keys)
     }
 
     @Test

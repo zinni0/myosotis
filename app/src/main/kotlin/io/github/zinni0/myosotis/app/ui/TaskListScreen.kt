@@ -36,6 +36,7 @@ fun TaskListScreen(
     onAdd: () -> Unit,
     onEdit: (String) -> Unit,
     onDone: (String) -> Unit,
+    hints: @Composable () -> Unit = {},
 ) {
     Scaffold(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }) },
@@ -47,6 +48,7 @@ fun TaskListScreen(
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             ProblemText(state.problem)
+            hints()
             if (state.tasks.isEmpty() && state.problem == null) {
                 Text(stringResource(R.string.no_tasks), Modifier.padding(16.dp))
             }

@@ -9,10 +9,11 @@ import io.github.zinni0.myosotis.app.UiState
 fun MyosotisScreen(
     state: UiState,
     model: AppModel,
+    hints: @Composable () -> Unit,
 ) {
     val editor = state.editor
     if (editor == null) {
-        TaskListScreen(state, onAdd = model::add, onEdit = model::edit, onDone = model::complete)
+        TaskListScreen(state, onAdd = model::add, onEdit = model::edit, onDone = model::complete, hints = hints)
     } else {
         BackHandler(onBack = model::close)
         EditorScreen(

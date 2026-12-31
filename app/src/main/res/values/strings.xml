@@ -40,4 +40,8 @@
     <string name="error_interval_invalid">Das Intervall muss zwischen 1 und 1000 liegen.</string>
     <string name="problem_unreadable">Die Aufgabendatei lässt sich nicht lesen. Sie wird nicht verändert.</string>
     <string name="problem_save_failed">Speichern fehlgeschlagen.</string>
+    <string name="reminder_channel">Erinnerungen</string>
+    <string name="notifications_off">Benachrichtigungen sind ausgeschaltet, es wird nicht erinnert.</string>
+    <string name="exact_alarms_off">Ohne Erlaubnis für exakte Alarme kommen Erinnerungen verspätet.</string>
+    <string name="allow">Erlauben</string>
 </resources>
