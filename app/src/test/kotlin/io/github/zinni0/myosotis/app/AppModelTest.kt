@@ -175,6 +175,7 @@ class AppModelTest {
         model.save()
 
         assertEquals(false, state.canSkip(state.tasks.single()))
+        assertEquals(due("2026-03-06").date, state.startsOn(state.tasks.single()))
     }
 
     @Test
