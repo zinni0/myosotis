@@ -10,31 +10,37 @@ fun Task.missedRounds(today: LocalDate): Int {
     return roundsBegunSince(remindFrom.date, repeat.interval, repeat.unit, today)
 }
 
-/** Dasselbe für einen Unterpunkt, nach seinem Rhythmus oder mit den Runden der Aufgabe. */
+/** Dasselbe für einen Unterpunkt, nach seinem Rhythmus oder mit den Runden der Aufgabe. Einmalige haben keine. */
 fun Task.missedRounds(
     subtask: Subtask,
     today: LocalDate,
     zone: ZoneId,
 ): Int {
-    if (!isOpen || stateOf(subtask, today, zone) == SubtaskState.CHECKED) return 0
-    val rhythm = subtask.rhythm ?: return subtask.missed + missedRounds(today)
-    val dueSince = subtask.dueAgain(zone) ?: remindFrom.date
-    return subtask.missed + roundsBegunSince(dueSince, rhythm.interval, rhythm.unit, today)
+    if (!isOpen || subtask.once || stateOf(subtask, today, zone) == SubtaskState.CHECKED) return 0
+    val rhythm = subtask.rhythm
+    if (rhythm != null) {
+        val start = subtask.dueAgain(zone) ?: subtask.dueSince ?: firstDue(subtask, zone)
+        return subtask.missed + roundsBegunSince(start, rhythm.interval, rhythm.unit, today)
+    }
+    if (repeat == null) return 0
+    val added = subtask.addedAt?.atZone(zone)?.toLocalDate() ?: remindFrom.date
+    return subtask.missed + roundsBegunSince(remindFrom.date, repeat.interval, repeat.unit, today, after = added)
 }
 
-/** Runden, die auf denselben möglichen Tag fallen, zählen einmal. */
+/** Runden nach [after], die auf denselben möglichen Tag fallen, zählen einmal. */
 private fun Task.roundsBegunSince(
     start: LocalDate,
     interval: Int,
     unit: RepeatUnit,
     today: LocalDate,
+    after: LocalDate = start,
 ): Int {
     val first = firstPossibleDayFrom(start)
     return generateSequence(1L) { it + 1 }
         .map { start.plus(it * interval, unit.chronoUnit) }
         .takeWhile { it <= today }
         .map { firstPossibleDayFrom(it) }
-        .filter { it > first && it <= today }
+        .filter { it > first && it > after && it <= today }
         .distinct()
         .count()
 }

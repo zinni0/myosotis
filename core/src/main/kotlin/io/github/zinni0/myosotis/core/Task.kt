@@ -120,6 +120,10 @@ data class Subtask(
     val carried: Boolean = false,
     /** Ausgefallene Runden vor der laufenden, siehe [missedRounds]. */
     val missed: Int = 0,
+    /** Davor gab es ihn nicht, ohne Angabe schon immer. */
+    val addedAt: Instant? = null,
+    /** Seit wann er bei eigenem Rhythmus offen ist, ohne je abgehakt zu sein. */
+    val dueSince: LocalDate? = null,
 )
 
 /** [count] Runden fielen aus, bis am [at] abgehakt wurde, ohne [subtaskId] die der Aufgabe. */

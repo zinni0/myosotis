@@ -19,7 +19,9 @@ fun Task.stateOf(
     zone: ZoneId,
 ): SubtaskState {
     val last = subtask.doneAt?.atZone(zone)?.toLocalDate()
-    if (last == null) return if (startDate <= today) SubtaskState.DUE else SubtaskState.AHEAD
+    if (last == null) {
+        return if (subtask.dueSince != null || startDate <= today) SubtaskState.DUE else SubtaskState.AHEAD
+    }
     val again = subtask.dueAgain(zone)
     return when {
         again == null || last >= today -> SubtaskState.CHECKED
@@ -54,7 +56,7 @@ fun Task.checkSubtask(
         if (subtask.once) {
             subtasks - subtask
         } else {
-            subtasks.map { if (it.id == id) it.copy(doneAt = at, carried = false, missed = 0) else it }
+            subtasks.map { if (it.id == id) it.copy(doneAt = at, carried = false, missed = 0, dueSince = null) else it }
         }
     val checked =
         copy(subtasks = remaining, updatedAt = at).recordMissed(at, missedRounds(subtask, today, zone), id)
@@ -88,7 +90,8 @@ fun Task.addSubtask(
     at: Instant,
 ): Task {
     if (title.isBlank()) return this
-    return copy(subtasks = subtasks + Subtask(title = title.trim(), once = true), updatedAt = at)
+    val added = Subtask(title = title.trim(), once = true, addedAt = at)
+    return copy(subtasks = subtasks + added, updatedAt = at)
 }
 
 /** Vor der nächsten Runde: Haken ohne eigenen Rhythmus sind wieder leer, Offenes ist vermerkt. */
@@ -101,12 +104,14 @@ internal fun Task.closeRound(
         val open = state == SubtaskState.DUE
         val closed = it.copy(carried = open)
         when {
-            // Wer offen bleibt, hat diese Runde verpasst.
             it.rhythm == null -> {
                 val missed =
                     when {
-                        open -> missedRounds(it, today, zone) + 1
+                        // Wer offen bleibt, hat diese Runde verpasst. Einmaliges hat keine Runden.
+                        open && !it.once -> missedRounds(it, today, zone) + 1
+
                         state == SubtaskState.CHECKED -> 0
+
                         else -> it.missed
                     }
                 closed.copy(doneAt = null, missed = missed)
@@ -114,7 +119,7 @@ internal fun Task.closeRound(
 
             // Nie abgehakt zählt ab `remindFrom`, das gleich weiterrückt.
             open && it.doneAt == null -> {
-                closed.copy(missed = missedRounds(it, today, zone))
+                closed.copy(dueSince = it.dueSince ?: firstDue(it, zone))
             }
 
             else -> {
@@ -122,3 +127,9 @@ internal fun Task.closeRound(
             }
         }
     }
+
+/** Ab wann ein nie abgehakter Unterpunkt dran ist. */
+internal fun Task.firstDue(
+    subtask: Subtask,
+    zone: ZoneId,
+): LocalDate = maxOf(remindFrom.date, subtask.addedAt?.atZone(zone)?.toLocalDate() ?: remindFrom.date)

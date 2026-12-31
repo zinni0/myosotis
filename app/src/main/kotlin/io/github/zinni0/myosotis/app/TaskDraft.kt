@@ -100,9 +100,12 @@ private fun SubtaskDraft.hasInvalidInterval() =
     title.isNotBlank() && kind == SubtaskKind.OWN_RHYTHM && parseInterval(interval) == null
 
 /** Ohne Titel fällt ein Unterpunkt weg. Wechselt die Art, gilt der alte Haken nicht mehr. */
-private fun TaskDraft.storedSubtasks(existing: List<Subtask>): List<Subtask> =
+private fun TaskDraft.storedSubtasks(
+    existing: List<Subtask>,
+    at: Instant,
+): List<Subtask> =
     subtasks.filter { it.title.isNotBlank() }.map { draft ->
-        val old = existing.find { it.id == draft.id } ?: Subtask(id = draft.id, title = draft.title)
+        val old = existing.find { it.id == draft.id } ?: Subtask(id = draft.id, title = draft.title, addedAt = at)
         val rhythm =
             if (draft.kind == SubtaskKind.OWN_RHYTHM) {
                 Rhythm(requireNotNull(parseInterval(draft.interval)), draft.unit)
@@ -117,7 +120,7 @@ private fun TaskDraft.storedSubtasks(existing: List<Subtask>): List<Subtask> =
                 early = draft.early,
             )
         val sameKind = (old.rhythm == null) == (rhythm == null) && old.once == edited.once
-        if (sameKind) edited else edited.copy(doneAt = null)
+        if (sameKind) edited else edited.copy(doneAt = null, dueSince = null, missed = 0)
     }
 
 private fun RepeatDraft.toRepeat(monthDay: Int? = null) =
@@ -136,7 +139,7 @@ fun TaskDraft.createTask(at: Instant) =
         remindFrom = remindFrom,
         deadline = deadline,
         repeat = repeat?.toRepeat(),
-        subtasks = storedSubtasks(emptyList()),
+        subtasks = storedSubtasks(emptyList(), at),
         updatedAt = at,
     )
 
@@ -154,7 +157,7 @@ fun Task.edit(
             priority = draft.priority,
             days = draft.storedDays(),
             repeat = draft.repeat?.toRepeat(repeat?.monthDay.takeIf { sameDates }),
-            subtasks = draft.storedSubtasks(subtasks),
+            subtasks = draft.storedSubtasks(subtasks, at),
             // Bei Wiederholungen ist doneAt nur die letzte Erledigung, ohne sie hieße es "erledigt".
             doneAt = doneAt.takeUnless { repeat != null && draft.repeat == null },
         )

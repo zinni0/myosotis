@@ -74,6 +74,43 @@ class MissedTest {
     }
 
     @Test
+    fun `a never checked own rhythm keeps counting over several rounds`() {
+        val task = weekly.copy(subtasks = listOf(cactus, leaves))
+
+        val after = (0L..3).fold(task) { it, week -> it.complete(at(monday.plusWeeks(week)), zone) }
+
+        assertEquals(monday, after.subtasks.first().dueSince)
+        assertEquals(2, after.missedBy("cactus", monday.plusWeeks(4)))
+        assertEquals(SubtaskState.DUE, after.stateOf(after.subtasks.first(), monday.plusWeeks(3), zone))
+    }
+
+    @Test
+    fun `one time subtasks never count`() {
+        val buy = Subtask(id = "buy", title = "Dünger", once = true)
+        val closed = weekly.copy(subtasks = listOf(buy)).complete(at(monday), zone)
+
+        assertEquals(0, closed.missedBy("buy", monday.plusWeeks(3)))
+    }
+
+    @Test
+    fun `a new subtask counts only from when it was added`() {
+        val added = monday.plusDays(15)
+        val late =
+            weekly.copy(
+                subtasks =
+                    listOf(
+                        leaves.copy(addedAt = at(added)),
+                        cactus.copy(addedAt = at(added)),
+                    ),
+            )
+
+        assertEquals(0, late.missedBy("leaves", added))
+        assertEquals(1, late.missedBy("leaves", monday.plusWeeks(3)))
+        assertEquals(0, late.missedBy("cactus", added.plusWeeks(1)))
+        assertEquals(1, late.missedBy("cactus", added.plusWeeks(2)))
+    }
+
+    @Test
     fun `missed rounds survive reading the file`() {
         val task =
             weekly.copy(
