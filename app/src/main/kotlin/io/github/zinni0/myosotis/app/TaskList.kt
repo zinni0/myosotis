@@ -2,6 +2,7 @@ package io.github.zinni0.myosotis.app
 
 import io.github.zinni0.myosotis.core.Task
 import io.github.zinni0.myosotis.core.complete
+import io.github.zinni0.myosotis.core.isPossibleOn
 import io.github.zinni0.myosotis.core.needOrder
 import java.time.Duration
 import java.time.Instant
@@ -12,7 +13,8 @@ import java.time.ZoneId
 private val DOUBLE_TAP = Duration.ofSeconds(5)
 
 /**
- * Zuerst, was dran ist, nach Handlungsbedarf, dann Späteres nach Datum, zuletzt Erledigtes.
+ * Zuerst, was heute dran und möglich ist, nach Handlungsbedarf, dann heute Unmögliches,
+ * dann Späteres nach Datum, zuletzt Erledigtes.
  * Gelöschtes bleibt als Markierung in der Datei, wird aber nicht angezeigt.
  */
 fun List<Task>.visible(today: LocalDate): List<Task> =
@@ -23,12 +25,13 @@ fun List<Task>.visible(today: LocalDate): List<Task> =
                 .then(needOrder(today)),
         )
 
-private enum class Group { DUE, LATER, DONE }
+private enum class Group { DUE, NOT_TODAY, LATER, DONE }
 
 private fun Task.group(today: LocalDate) =
     when {
         isDone -> Group.DONE
         remindFrom.date > today -> Group.LATER
+        !isPossibleOn(today) -> Group.NOT_TODAY
         else -> Group.DUE
     }
 

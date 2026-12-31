@@ -5,6 +5,7 @@ import io.github.zinni0.myosotis.core.RepeatBasis
 import io.github.zinni0.myosotis.core.RepeatUnit
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import java.time.DayOfWeek
 
 class TaskListTest {
     private val weekly = task(repeat = Repeat(1, RepeatUnit.WEEKS, RepeatBasis.SCHEDULED))
@@ -47,6 +48,17 @@ class TaskListTest {
         val visible = listOf(done, later, soon, fresh, missed).visible(today)
 
         assertEquals(listOf("missed", "fresh", "soon", "later", "done"), visible.map { it.id })
+    }
+
+    @Test
+    fun `tasks impossible today follow the possible ones`() {
+        // Der 2. März 2026 ist ein Montag.
+        val today = due("2026-03-02").date
+        val weekend = task(id = "weekend", remindFrom = due("2026-02-01")).copy(days = setOf(DayOfWeek.SATURDAY))
+        val fresh = task(id = "fresh", remindFrom = due("2026-03-02"))
+        val later = task(id = "later", remindFrom = due("2026-03-03"))
+
+        assertEquals(listOf("fresh", "weekend", "later"), listOf(later, weekend, fresh).visible(today).map { it.id })
     }
 
     @Test
