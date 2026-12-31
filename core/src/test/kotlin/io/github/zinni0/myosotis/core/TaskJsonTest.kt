@@ -1,5 +1,6 @@
 package io.github.zinni0.myosotis.core
 
+import kotlinx.serialization.SerializationException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -75,6 +76,37 @@ class TaskJsonTest {
         ).forEach {
             assertThrows(IllegalArgumentException::class.java, { TaskJson.decode(it) }, it)
         }
+    }
+
+    @Test
+    fun `absurd years and intervals are rejected`() {
+        val repeat = { interval: Int -> """"repeat": {"interval": $interval, "unit": "days", "basis": "scheduled"}""" }
+        listOf(
+            minimal.replace("2026-03-01\"}", "1969-12-31\"}"),
+            minimal.replace("2026-03-01\"}", "+10000-01-01\"}"),
+            minimal.replace("2026-03-01\"}", "-999999999-01-01\"}"),
+            """$minimal, "deadline": {"date": "+999999999-12-31"}""",
+            """$minimal, "doneAt": "1969-12-31T23:59:59Z"""",
+            """$minimal, "deletedAt": "+1000000000-12-31T23:59:59Z"""",
+            "$minimal, ${repeat(Repeat.MAX_INTERVAL + 1)}",
+            "$minimal, ${repeat(0)}",
+        ).forEach {
+            assertThrows(SerializationException::class.java, { TaskJson.decode(document("{$it}")) }, it)
+        }
+    }
+
+    @Test
+    fun `limits themselves are accepted`() {
+        val tasks =
+            listOf(
+                task(
+                    remindFrom = due("1970-01-01"),
+                    deadline = due("9999-12-31"),
+                    repeat = Repeat(Repeat.MAX_INTERVAL, RepeatUnit.DAYS, RepeatBasis.SCHEDULED),
+                ),
+            )
+
+        assertEquals(tasks, TaskJson.decode(TaskJson.encode(tasks)))
     }
 
     @Test

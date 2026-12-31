@@ -63,7 +63,11 @@ data class Repeat(
     val monthDay: Int? = null,
 ) {
     init {
-        require(interval > 0) { "Intervall muss positiv sein: $interval" }
+        require(interval in 1..MAX_INTERVAL) { "Intervall muss zwischen 1 und $MAX_INTERVAL liegen: $interval" }
+    }
+
+    companion object {
+        const val MAX_INTERVAL = 1000
     }
 }
 
