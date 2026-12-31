@@ -159,31 +159,28 @@ class AppModel(
 
     private fun show(result: StoreResult): Boolean {
         mutableState.update {
+            val state = it.atCurrentTime()
             when (result) {
                 is StoreResult.Success -> {
-                    val time = now()
-                    val local = time.atZone(zone()).toLocalDateTime()
-                    val today = local.toLocalDate()
-                    it.copy(
-                        tasks = result.tasks.visible(today),
-                        problem = null,
-                        now = time,
-                        today = today,
-                        time = local.toLocalTime(),
-                        zone = zone(),
-                    )
+                    state.copy(tasks = result.tasks.visible(state.today), problem = null)
                 }
 
                 // Der Editor bleibt offen, ein Lesefehler kann vorübergehend sein.
                 StoreResult.Unreadable -> {
-                    it.copy(tasks = emptyList(), problem = Problem.UNREADABLE)
+                    state.copy(tasks = emptyList(), problem = Problem.UNREADABLE)
                 }
 
                 StoreResult.SaveFailed -> {
-                    it.copy(problem = Problem.SAVE_FAILED)
+                    state.copy(problem = Problem.SAVE_FAILED)
                 }
             }
         }
         return result is StoreResult.Success
+    }
+
+    private fun UiState.atCurrentTime(): UiState {
+        val instant = now()
+        val local = instant.atZone(zone()).toLocalDateTime()
+        return copy(now = instant, today = local.toLocalDate(), time = local.toLocalTime(), zone = zone())
     }
 }

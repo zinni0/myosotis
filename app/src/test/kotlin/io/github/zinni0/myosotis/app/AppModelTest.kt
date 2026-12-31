@@ -192,6 +192,7 @@ class AppModelTest {
         model.refresh()
 
         assertEquals(Problem.UNREADABLE, state.problem)
+        assertEquals(due("2026-03-02").date, state.today)
     }
 
     @Test
