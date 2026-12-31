@@ -69,6 +69,23 @@ class TaskDraftTest {
     }
 
     @Test
+    fun `ending a repetition leaves the task open`() {
+        val task = task(repeat = monthly).copy(doneAt = NOW)
+
+        val edited = task.edit(task.toDraft().copy(repeat = null), NOW)
+
+        assertEquals(null, edited.doneAt)
+        assertEquals(false, edited.isDone)
+    }
+
+    @Test
+    fun `a finished task stays finished when edited`() {
+        val task = task().copy(doneAt = NOW)
+
+        assertEquals(NOW, task.edit(task.toDraft().copy(notes = "neu"), NOW).doneAt)
+    }
+
+    @Test
     fun `moving a date later records a postponement and drops the month day`() {
         val task = task(repeat = monthly)
 

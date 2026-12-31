@@ -82,6 +82,8 @@ fun Task.edit(
             notes = draft.notes,
             priority = draft.priority,
             repeat = draft.repeat?.toRepeat(repeat?.monthDay.takeIf { sameDates }),
+            // Bei Wiederholungen ist doneAt nur die letzte Erledigung, ohne sie hieße es "erledigt".
+            doneAt = doneAt.takeUnless { repeat != null && draft.repeat == null },
         )
     val stamped = if (edited == this) this else edited.copy(updatedAt = at)
     return stamped.reschedule(at, draft.remindFrom, draft.deadline)
