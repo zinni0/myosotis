@@ -10,9 +10,9 @@ const val HIGHLIGHT_LIMIT = 5
 
 val Task.isOpen: Boolean get() = !isDone && deletedAt == null
 
-/** Seit wie vielen Tagen die Aufgabe liegt, gezählt ab dem ersten möglichen Tag ab [startDate]. */
+/** Seit wie vielen Tagen die Aufgabe liegt, ab dem ersten möglichen Tag ab `remindFrom`. "Heute nicht" ändert das nicht. */
 fun Task.daysOpen(today: LocalDate): Int =
-    maxOf(0, ChronoUnit.DAYS.between(firstPossibleDayFrom(startDate), today)).toInt()
+    maxOf(0, ChronoUnit.DAYS.between(firstPossibleDayFrom(remindFrom.date), today)).toInt()
 
 /**
  * Die `deadline` ist vorbei, ohne sie zählt ein verpasster Tag.

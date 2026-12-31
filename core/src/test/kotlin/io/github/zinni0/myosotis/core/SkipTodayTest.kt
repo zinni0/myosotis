@@ -24,7 +24,15 @@ class SkipTodayTest {
         assertEquals(weekly.remindFrom, skipped.remindFrom)
         assertEquals(1, skipped.postponementCount(4, now.plusSeconds(1)))
         assertEquals(emptyList<Task>(), listOf(skipped).dayPlan(friday).highlighted)
-        assertEquals(0, skipped.daysOpen(LocalDate.parse("2027-01-04")))
+    }
+
+    @Test
+    fun `not today does not reset how long a task is open or that it is overdue`() {
+        val monday = LocalDate.parse("2027-01-04")
+        val skipped = weekly.skipToday(now, friday)
+
+        assertEquals(3, skipped.daysOpen(monday))
+        assertEquals(true, skipped.isOverdue(monday.atTime(8, 0)))
     }
 
     @Test
