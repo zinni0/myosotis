@@ -218,6 +218,39 @@ class AppModelTest {
     }
 
     @Test
+    fun `subtasks can be added, checked, and the check undone`() {
+        addTask("gießen")
+        val id = state.tasks.single().id
+        model.addSubtask(id, "Kakteen")
+        model.addSubtask(id, "Farn")
+        val (cactus, fern) = state.tasks.single().subtasks
+
+        model.checkSubtask(id, cactus.id)
+        assertEquals(UndoKind.CHECKED, state.undoOffer?.kind)
+        assertEquals(
+            listOf("Farn"),
+            state.tasks
+                .single()
+                .subtasks
+                .map { it.title },
+        )
+
+        model.checkSubtask(id, fern.id)
+        assertEquals(UndoKind.DONE, state.undoOffer?.kind)
+        assertNotNull(state.tasks.single().doneAt)
+
+        model.undo(state.undoOffer!!)
+        assertNull(state.tasks.single().doneAt)
+        assertEquals(
+            listOf("Farn"),
+            state.tasks
+                .single()
+                .subtasks
+                .map { it.title },
+        )
+    }
+
+    @Test
     fun `invalid input keeps the editor open and shows errors`() {
         addTask("")
 

@@ -1,12 +1,15 @@
 package io.github.zinni0.myosotis.app
 
 import io.github.zinni0.myosotis.core.Task
+import io.github.zinni0.myosotis.core.addSubtask
+import io.github.zinni0.myosotis.core.checkSubtask
 import io.github.zinni0.myosotis.core.complete
 import io.github.zinni0.myosotis.core.isPossibleOn
 import io.github.zinni0.myosotis.core.needOrder
 import io.github.zinni0.myosotis.core.reopen
 import io.github.zinni0.myosotis.core.skipToday
 import io.github.zinni0.myosotis.core.startDate
+import io.github.zinni0.myosotis.core.uncheckSubtask
 import io.github.zinni0.myosotis.core.undoLast
 import java.time.Duration
 import java.time.Instant
@@ -46,6 +49,26 @@ fun List<Task>.complete(
     at: Instant,
     zone: ZoneId,
 ): List<Task> = change(id) { if (it.wasJustCompleted(at)) it else it.complete(at, zone) }
+
+/** Ein zweites Antippen, nachdem der Haken die Runde erledigt hat, hakt nicht schon die nächste ab. */
+fun List<Task>.checkSubtask(
+    id: String,
+    subtaskId: String,
+    at: Instant,
+    zone: ZoneId,
+): List<Task> = change(id) { if (it.wasJustCompleted(at)) it else it.checkSubtask(subtaskId, at, zone) }
+
+fun List<Task>.uncheckSubtask(
+    id: String,
+    subtaskId: String,
+    at: Instant,
+): List<Task> = change(id) { it.uncheckSubtask(subtaskId, at) }
+
+fun List<Task>.addSubtask(
+    id: String,
+    title: String,
+    at: Instant,
+): List<Task> = change(id) { it.addSubtask(title, at) }
 
 /** `complete` ist bei Wiederholungen nicht idempotent. */
 private fun Task.wasJustCompleted(at: Instant): Boolean =

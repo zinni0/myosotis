@@ -94,4 +94,17 @@
     <string name="undo_done">„%1$s“ erledigt</string>
     <string name="undo_skipped">„%1$s“ auf später verschoben</string>
     <string name="undo_skip">Verschieben rückgängig</string>
+    <string name="subtasks">Unterpunkte</string>
+    <string name="add_subtask">Unterpunkt hinzufügen</string>
+    <string name="remove_subtask">Unterpunkt entfernen</string>
+    <string name="subtask_kind">Wann wieder</string>
+    <string name="kind_with_task">wie die Aufgabe</string>
+    <string name="kind_own_rhythm">eigener Rhythmus</string>
+    <string name="kind_once">einmalig</string>
+    <string name="can_do_early">Lässt sich vorziehen</string>
+    <string name="show_all_subtasks">Alle Unterpunkte (%1$d)</string>
+    <string name="show_less">Weniger</string>
+    <string name="carried">offen aus letzter Runde</string>
+    <string name="again_on">wieder ab %1$s</string>
+    <string name="undo_checked">„%1$s“ abgehakt</string>
 </resources>

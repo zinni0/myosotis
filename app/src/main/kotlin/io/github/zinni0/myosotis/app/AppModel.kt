@@ -2,14 +2,19 @@ package io.github.zinni0.myosotis.app
 
 import io.github.zinni0.myosotis.app.reminders.ReminderScheduling
 import io.github.zinni0.myosotis.core.DigestTimes
+import io.github.zinni0.myosotis.core.Subtask
+import io.github.zinni0.myosotis.core.SubtaskState
 import io.github.zinni0.myosotis.core.Task
+import io.github.zinni0.myosotis.core.canCheck
 import io.github.zinni0.myosotis.core.daysOpen
+import io.github.zinni0.myosotis.core.dueAgain
 import io.github.zinni0.myosotis.core.firstPossibleDayFrom
 import io.github.zinni0.myosotis.core.isOpen
 import io.github.zinni0.myosotis.core.isOverdue
 import io.github.zinni0.myosotis.core.isPossibleOn
 import io.github.zinni0.myosotis.core.postponementCount
 import io.github.zinni0.myosotis.core.startDate
+import io.github.zinni0.myosotis.core.stateOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,7 +27,15 @@ import java.time.ZoneOffset
 
 enum class Problem { UNREADABLE, SAVE_FAILED, DIGEST_TIMES }
 
-enum class UndoKind { DONE, SKIPPED }
+enum class UndoKind { DONE, SKIPPED, CHECKED }
+
+/** Ein Unterpunkt, wie er in der Liste steht. [again] ist sein nächster Termin, falls er noch nicht dran ist. */
+data class SubtaskLine(
+    val subtask: Subtask,
+    val state: SubtaskState,
+    val canCheck: Boolean,
+    val again: LocalDate?,
+)
 
 /** Angebot, die eben ausgeführte Aktion zurückzunehmen. */
 data class UndoOffer(
@@ -77,6 +90,13 @@ data class UiState(
 
     /** Erledigtes liegt nicht mehr. */
     fun daysOpen(task: Task): Int = if (task.isOpen) task.daysOpen(today) else 0
+
+    fun subtaskLines(task: Task): List<SubtaskLine> =
+        task.subtasks.map {
+            val state = task.stateOf(it, today, zone)
+            val again = it.dueAgain(zone).takeIf { _ -> state == SubtaskState.AHEAD }
+            SubtaskLine(it, state, task.canCheck(it, today, zone), again)
+        }
 
     fun postponements(task: Task): Int = task.postponementCount(weeks, now)
 }
@@ -152,6 +172,33 @@ class AppModel(
         offeringUndo(id, UndoKind.SKIPPED) { it.skipToday(id, at, at.atZone(zone()).toLocalDate()) }
     }
 
+    fun checkSubtask(
+        id: String,
+        subtaskId: String,
+    ) {
+        val title =
+            state.value.tasks
+                .find { it.id == id }
+                ?.subtasks
+                ?.find { it.id == subtaskId }
+                ?.title ?: return
+        offeringUndo(id, UndoKind.CHECKED, title) { it.checkSubtask(id, subtaskId, now(), zone()) }
+    }
+
+    fun uncheckSubtask(
+        id: String,
+        subtaskId: String,
+    ) {
+        write(id) { it.uncheckSubtask(id, subtaskId, now()) }
+    }
+
+    fun addSubtask(
+        id: String,
+        title: String,
+    ) {
+        write(null) { it.addSubtask(id, title, now()) }
+    }
+
     /** Aus der Meldung direkt nach der Aktion. */
     fun undo(offer: UndoOffer) {
         write(offer.taskId) { it.undo(offer.taskId, offer.updatedAt, now()) }
@@ -180,14 +227,22 @@ class AppModel(
     private fun offeringUndo(
         id: String,
         kind: UndoKind,
+        subtaskTitle: String? = null,
         change: (List<Task>) -> List<Task>,
     ) {
         val before = state.value.tasks.find { it.id == id }
         if (!write(id, change)) return
         val after = state.value.tasks.find { it.id == id } ?: return
-        if (after != before) {
-            mutableState.update { it.copy(undoOffer = UndoOffer(id, after.title, after.updatedAt, kind)) }
-        }
+        if (after == before) return
+        // Hat der Haken die Runde erledigt, sagt die Meldung das.
+        val completed = kind == UndoKind.CHECKED && after.doneAt != before?.doneAt
+        val offer =
+            if (completed || subtaskTitle == null) {
+                UndoOffer(id, after.title, after.updatedAt, if (completed) UndoKind.DONE else kind)
+            } else {
+                UndoOffer(id, subtaskTitle, after.updatedAt, kind)
+            }
+        mutableState.update { it.copy(undoOffer = offer) }
     }
 
     private fun open(editor: Editor?) {

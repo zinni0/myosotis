@@ -20,6 +20,7 @@ class EditorMemoryTest {
             valid - "remindDate",
             valid + ("remindDate" to "morgen"),
             valid + ("priority" to "URGENT"),
+            valid + ("subtasks" to "3"),
             valid + ("days" to "MONTAG"),
             valid + ("interval" to "1"),
         ).forEach { assertNull(restoreEditor(it), it.toString()) }
@@ -38,6 +39,7 @@ class EditorMemoryTest {
                         notes = "b",
                         deadline = due("2026-03-02", "10:00"),
                         repeat = RepeatDraft(""),
+                        subtasks = listOf(SubtaskDraft("s", "Kakteen", SubtaskKind.OWN_RHYTHM, "2", early = false)),
                         days = setOf(java.time.DayOfWeek.MONDAY),
                     ),
                 showErrors = true,

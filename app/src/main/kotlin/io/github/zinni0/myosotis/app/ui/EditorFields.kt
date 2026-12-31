@@ -121,7 +121,7 @@ fun OptionalDueField(
 }
 
 @Composable
-private fun SwitchRow(
+fun SwitchRow(
     label: Int,
     checked: Boolean,
     onChange: (Boolean) -> Unit,

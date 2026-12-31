@@ -58,6 +58,9 @@ class ListActions(
     val undoSkip: (Task) -> Unit = {},
     val undo: (UndoOffer) -> Unit = {},
     val undoShown: (UndoOffer) -> Unit = {},
+    val checkSubtask: (String, String) -> Unit = { _, _ -> },
+    val uncheckSubtask: (String, String) -> Unit = { _, _ -> },
+    val addSubtask: (String, String) -> Unit = { _, _ -> },
     val weeks: (Int) -> Unit = {},
     val digestTimes: (DigestTimes) -> Unit = {},
 )
@@ -101,17 +104,13 @@ private fun UndoSnackbar(
     actions: ListActions,
 ) {
     if (offer == null) return
-    val message =
-        stringResource(
-            if (offer.kind ==
-                UndoKind.DONE
-            ) {
-                R.string.undo_done
-            } else {
-                R.string.undo_skipped
-            },
-            offer.title,
-        )
+    val text =
+        when (offer.kind) {
+            UndoKind.DONE -> R.string.undo_done
+            UndoKind.SKIPPED -> R.string.undo_skipped
+            UndoKind.CHECKED -> R.string.undo_checked
+        }
+    val message = stringResource(text, offer.title)
     val label = stringResource(R.string.undo)
     LaunchedEffect(offer) {
         val result = host.showSnackbar(message, label, duration = SnackbarDuration.Long)

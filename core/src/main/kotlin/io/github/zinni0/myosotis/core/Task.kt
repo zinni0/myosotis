@@ -94,6 +94,32 @@ data class Postponement(
     val to: DueDate,
 )
 
+/** Eigener Abstand eines Unterpunkts, gerechnet ab dem letzten Abhaken. */
+@Serializable
+data class Rhythm(
+    val interval: Int,
+    val unit: RepeatUnit,
+) {
+    init {
+        require(interval in 1..Repeat.MAX_INTERVAL) { "Ungültiges Intervall: $interval" }
+    }
+}
+
+@Serializable
+data class Subtask(
+    val id: String = UUID.randomUUID().toString(),
+    val title: String,
+    /** Ohne Angabe gilt die Runde der Aufgabe. */
+    val rhythm: Rhythm? = null,
+    /** Einmalige verschwinden nach dem Abhaken. */
+    val once: Boolean = false,
+    /** Ob er sich abhaken lässt, bevor er dran ist. */
+    val early: Boolean = true,
+    val doneAt: Instant? = null,
+    /** Offen aus der letzten Runde. */
+    val carried: Boolean = false,
+)
+
 @Serializable
 data class Task(
     val id: String = UUID.randomUUID().toString(),
@@ -108,6 +134,7 @@ data class Task(
     /** "Heute nicht": Die laufende Runde ruht bis zu diesem Tag, die Daten der Serie bleiben. */
     val notBefore: LocalDate? = null,
     val postponements: List<Postponement> = emptyList(),
+    val subtasks: List<Subtask> = emptyList(),
     val doneAt: Instant? = null,
     val deletedAt: Instant? = null,
     val updatedAt: Instant,

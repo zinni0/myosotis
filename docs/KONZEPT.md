@@ -62,7 +62,7 @@ So gibt es die Logik nur einmal, für Handy und PC.
 | `repeat` | Intervall und Einheit, gerechnet ab Termin oder ab Erledigung |
 | `days` | Wochentage, an denen die Aufgabe möglich ist, ohne Angabe alle |
 | `notBefore` | "Heute nicht": die laufende Runde ruht bis zu diesem Tag |
-| `subtasks` | Unterpunkte, nur Text und Haken |
+| `subtasks` | Unterpunkte: Text, Haken, eigener Rhythmus, einmalig, vorziehbar |
 | `repeat.monthDay` | gewünschter Tag im Monat, falls ein kürzerer Monat ihn gekürzt hat |
 | `postponements` | Verlauf der Aufschübe: Zeitpunkt, altes und neues Datum |
 | `postponements.field` | verlegtes Datum: `remindFrom` oder `deadline` |

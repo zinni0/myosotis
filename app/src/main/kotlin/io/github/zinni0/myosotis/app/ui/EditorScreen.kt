@@ -86,6 +86,8 @@ private fun EditorFields(
     val errors = if (editor.showErrors) draft.errors() else emptySet()
     TextFields(draft, errors, onChange)
     Choice(R.string.priority, Priority.entries, draft.priority, { it.label() }) { onChange(draft.copy(priority = it)) }
+    SubtaskFields(draft.subtasks) { onChange(draft.copy(subtasks = it)) }
+    if (DraftError.SUBTASK_INTERVAL_INVALID in errors) ErrorText(DraftError.SUBTASK_INTERVAL_INVALID)
     DueField(R.string.remind_from, draft.remindFrom) { onChange(draft.copy(remindFrom = it)) }
     OptionalDueField(R.string.deadline, draft.deadline, draft.remindFrom) { onChange(draft.copy(deadline = it)) }
     // Wird sofort gezeigt, nicht erst beim Speichern.

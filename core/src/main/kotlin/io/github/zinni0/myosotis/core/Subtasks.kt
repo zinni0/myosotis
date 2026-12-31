@@ -1,0 +1,97 @@
+package io.github.zinni0.myosotis.core
+
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** [DUE] ist dran, [AHEAD] noch nicht, [CHECKED] in dieser Runde oder heute abgehakt. */
+enum class SubtaskState { DUE, AHEAD, CHECKED }
+
+/** Wann ein Unterpunkt mit eigenem Rhythmus wieder dran ist, sonst `null`. */
+fun Subtask.dueAgain(zone: ZoneId): LocalDate? {
+    val last = doneAt?.atZone(zone)?.toLocalDate() ?: return null
+    return rhythm?.let { last.plus(it.interval.toLong(), it.unit.chronoUnit) }
+}
+
+fun Task.stateOf(
+    subtask: Subtask,
+    today: LocalDate,
+    zone: ZoneId,
+): SubtaskState {
+    val last = subtask.doneAt?.atZone(zone)?.toLocalDate()
+    if (last == null) return if (startDate <= today) SubtaskState.DUE else SubtaskState.AHEAD
+    val again = subtask.dueAgain(zone)
+    return when {
+        again == null || last >= today -> SubtaskState.CHECKED
+        again <= today -> SubtaskState.DUE
+        else -> SubtaskState.AHEAD
+    }
+}
+
+fun Task.canCheck(
+    subtask: Subtask,
+    today: LocalDate,
+    zone: ZoneId,
+): Boolean =
+    isOpen &&
+        when (stateOf(subtask, today, zone)) {
+            SubtaskState.DUE -> true
+            SubtaskState.AHEAD -> subtask.early
+            SubtaskState.CHECKED -> false
+        }
+
+/** War es der letzte fällige Unterpunkt einer anstehenden Aufgabe, ist die Runde damit erledigt. */
+fun Task.checkSubtask(
+    id: String,
+    at: Instant,
+    zone: ZoneId,
+): Task {
+    val today = at.atZone(zone).toLocalDate()
+    val subtask = subtasks.find { it.id == id } ?: return this
+    if (!canCheck(subtask, today, zone)) return this
+    val wasDue = stateOf(subtask, today, zone) == SubtaskState.DUE
+    val remaining =
+        if (subtask.once) {
+            subtasks - subtask
+        } else {
+            subtasks.map { if (it.id == id) it.copy(doneAt = at, carried = false) else it }
+        }
+    val checked = copy(subtasks = remaining, updatedAt = at)
+    val roundDone =
+        wasDue && startDate <= today && remaining.none { checked.stateOf(it, today, zone) == SubtaskState.DUE }
+    val result = if (roundDone) checked.complete(at, zone) else checked
+    // Eine Aktion, "Rückgängig" nimmt Haken und Runde zusammen zurück.
+    return result.remembering(this)
+}
+
+/** Nimmt nur den Haken dieses Unterpunkts zurück. */
+fun Task.uncheckSubtask(
+    id: String,
+    at: Instant,
+): Task {
+    val current = subtasks.find { it.id == id }?.takeIf { it.doneAt != null } ?: return this
+    val before =
+        generateSequence(undo) { it.undo }
+            .firstNotNullOfOrNull { state -> state.subtasks.find { it.id == id && it.doneAt != current.doneAt } }
+            ?: current.copy(doneAt = null)
+    return copy(subtasks = subtasks.map { if (it.id == id) before else it }, updatedAt = at).remembering(this)
+}
+
+/** Schnell hinzugefügte Unterpunkte sind einmalig. */
+fun Task.addSubtask(
+    title: String,
+    at: Instant,
+): Task {
+    if (title.isBlank()) return this
+    return copy(subtasks = subtasks + Subtask(title = title.trim(), once = true), updatedAt = at)
+}
+
+/** Vor der nächsten Runde: Haken ohne eigenen Rhythmus sind wieder leer, Offenes ist vermerkt. */
+internal fun Task.closeRound(
+    today: LocalDate,
+    zone: ZoneId,
+): List<Subtask> =
+    subtasks.map {
+        val open = stateOf(it, today, zone) == SubtaskState.DUE
+        if (it.rhythm == null) it.copy(doneAt = null, carried = open) else it.copy(carried = open)
+    }

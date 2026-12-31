@@ -10,6 +10,8 @@ import io.github.zinni0.myosotis.core.Priority
 import io.github.zinni0.myosotis.core.Repeat
 import io.github.zinni0.myosotis.core.RepeatBasis
 import io.github.zinni0.myosotis.core.RepeatUnit
+import io.github.zinni0.myosotis.core.Rhythm
+import io.github.zinni0.myosotis.core.Subtask
 import io.github.zinni0.myosotis.core.Task
 import java.time.Instant
 import java.time.LocalDate
@@ -35,6 +37,12 @@ internal object SampleData {
                 id = "2",
                 title = "Pflanzen gießen",
                 notes = "Auch die auf dem Balkon",
+                subtasks =
+                    listOf(
+                        Subtask(id = "s1", title = "Balkon"),
+                        Subtask(id = "s2", title = "Kakteen", rhythm = Rhythm(3, RepeatUnit.WEEKS), doneAt = updatedAt),
+                        Subtask(id = "s3", title = "Dünger kaufen", once = true, carried = true),
+                    ),
                 remindFrom = DueDate(day.plusDays(1)),
                 repeat = Repeat(1, RepeatUnit.WEEKS, RepeatBasis.COMPLETION),
                 updatedAt = updatedAt,

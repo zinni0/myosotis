@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +60,7 @@ fun TaskRow(
     checked: Boolean,
     actions: ListActions,
 ) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
     Card(
         onClick = { actions.edit(task.id) },
         modifier = Modifier.fillMaxWidth(),
@@ -72,11 +74,30 @@ fun TaskRow(
                 Title(task.title, checked)
                 MetaLine(task, state, checked)
             }
-            if (!checked) LevelDots(task.priority)
-            if (!checked && state.canSkip(task)) RowMenu(task.title, R.string.not_today) { actions.skip(task.id) }
-            if (!checked && task.canUndoSkip) RowMenu(task.title, R.string.undo_skip) { actions.undoSkip(task) }
+            if (!checked) {
+                LevelDots(task.priority)
+                RowMenu(task.title, menuEntries(task, state, actions) { expanded = true })
+            }
         }
+        if (!checked) SubtaskList(task, state, expanded, { expanded = it }, actions)
     }
+}
+
+@Composable
+private fun menuEntries(
+    task: Task,
+    state: UiState,
+    actions: ListActions,
+    onAddSubtask: () -> Unit,
+): List<Pair<String, () -> Unit>> {
+    val skip = stringResource(R.string.not_today)
+    val undoSkip = stringResource(R.string.undo_skip)
+    val add = stringResource(R.string.add_subtask)
+    return listOfNotNull(
+        if (state.canSkip(task)) skip to { actions.skip(task.id) } else null,
+        if (task.canUndoSkip) undoSkip to { actions.undoSkip(task) } else null,
+        add to onAddSubtask,
+    )
 }
 
 /** Erneutes Antippen öffnet Erledigtes wieder. */
@@ -188,8 +209,7 @@ private fun LevelDots(priority: Priority) {
 @Composable
 private fun RowMenu(
     title: String,
-    action: Int,
-    onAction: () -> Unit,
+    entries: List<Pair<String, () -> Unit>>,
 ) {
     var open by remember { mutableStateOf(false) }
     val label = stringResource(R.string.more_actions, title)
@@ -201,13 +221,15 @@ private fun RowMenu(
             Text("⋮", style = MaterialTheme.typography.titleLarge)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(action)) },
-                onClick = {
-                    open = false
-                    onAction()
-                },
-            )
+            entries.forEach { (text, action) ->
+                DropdownMenuItem(
+                    text = { Text(text) },
+                    onClick = {
+                        open = false
+                        action()
+                    },
+                )
+            }
         }
     }
 }
