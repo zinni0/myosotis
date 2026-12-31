@@ -3,12 +3,15 @@ package io.github.zinni0.myosotis.app
 import io.github.zinni0.myosotis.app.reminders.ReminderScheduling
 import io.github.zinni0.myosotis.core.DigestTimes
 import io.github.zinni0.myosotis.core.Task
+import io.github.zinni0.myosotis.core.daysOpen
+import io.github.zinni0.myosotis.core.isOpen
 import io.github.zinni0.myosotis.core.postponementCount
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 enum class Problem { UNREADABLE, SAVE_FAILED, DIGEST_TIMES }
@@ -38,7 +41,11 @@ data class UiState(
     val weeks: Int = DEFAULT_WEEKS,
     val now: Instant = Instant.EPOCH,
     val digestTimes: DigestTimes = DigestTimes(),
+    val today: LocalDate = LocalDate.MIN,
 ) {
+    /** Erledigtes liegt nicht mehr. */
+    fun daysOpen(task: Task): Int = if (task.isOpen) task.daysOpen(today) else 0
+
     fun postponements(task: Task): Int = task.postponementCount(weeks, now)
 }
 
@@ -130,12 +137,20 @@ class AppModel(
     private fun show(result: StoreResult): Boolean {
         mutableState.update {
             when (result) {
-                is StoreResult.Success -> it.copy(tasks = result.tasks.visible(), problem = null, now = now())
+                is StoreResult.Success -> {
+                    val time = now()
+                    val today = time.atZone(zone()).toLocalDate()
+                    it.copy(tasks = result.tasks.visible(today), problem = null, now = time, today = today)
+                }
 
                 // Der Editor bleibt offen, ein Lesefehler kann vorübergehend sein.
-                StoreResult.Unreadable -> it.copy(tasks = emptyList(), problem = Problem.UNREADABLE)
+                StoreResult.Unreadable -> {
+                    it.copy(tasks = emptyList(), problem = Problem.UNREADABLE)
+                }
 
-                StoreResult.SaveFailed -> it.copy(problem = Problem.SAVE_FAILED)
+                StoreResult.SaveFailed -> {
+                    it.copy(problem = Problem.SAVE_FAILED)
+                }
             }
         }
         return result is StoreResult.Success

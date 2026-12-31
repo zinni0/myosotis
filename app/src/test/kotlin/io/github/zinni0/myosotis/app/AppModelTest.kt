@@ -115,6 +115,20 @@ class AppModelTest {
     }
 
     @Test
+    fun `missed tasks show how long they are open without counting as postponed`() {
+        model.add()
+        model.change(state.editor!!.draft.copy(title = "alt", remindFrom = due("2026-02-27")))
+        model.save()
+        val task = state.tasks.single()
+
+        assertEquals(3, state.daysOpen(task))
+        assertEquals(0, state.postponements(task))
+
+        model.complete(task.id)
+        assertEquals(0, state.daysOpen(state.tasks.single()))
+    }
+
+    @Test
     fun `invalid input keeps the editor open and shows errors`() {
         addTask("")
 

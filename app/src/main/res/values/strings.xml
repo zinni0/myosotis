@@ -70,4 +70,8 @@
     <string name="morning_at">morgens %1$s</string>
     <string name="evening_at">abends %1$s</string>
     <string name="problem_digest_times">Die Uhrzeit am Morgen muss vor der am Abend liegen.</string>
+    <plurals name="open_since">
+        <item quantity="one">seit %1$d Tag offen</item>
+        <item quantity="other">seit %1$d Tagen offen</item>
+    </plurals>
 </resources>

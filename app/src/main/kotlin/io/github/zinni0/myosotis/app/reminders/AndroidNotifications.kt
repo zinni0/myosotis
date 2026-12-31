@@ -12,6 +12,7 @@ import io.github.zinni0.myosotis.app.format.formatDue
 import io.github.zinni0.myosotis.core.DayPlan
 import io.github.zinni0.myosotis.core.Digest
 import io.github.zinni0.myosotis.core.Task
+import io.github.zinni0.myosotis.core.daysOpen
 import java.time.LocalDate
 
 private const val CHANNEL = "reminders"
@@ -40,7 +41,7 @@ class AndroidNotifications(
         today: LocalDate,
     ) {
         createChannel()
-        manager.notify(DIGEST_TAG, NOTIFICATION_ID, buildDigest(digest, plan))
+        manager.notify(DIGEST_TAG, NOTIFICATION_ID, buildDigest(digest, plan, today))
     }
 
     override fun dismissDigest() = manager.cancel(DIGEST_TAG, NOTIFICATION_ID)
@@ -48,14 +49,25 @@ class AndroidNotifications(
     private fun buildDigest(
         digest: Digest,
         plan: DayPlan,
+        today: LocalDate,
     ): Notification {
         val title = if (digest == Digest.MORNING) R.string.digest_morning else R.string.digest_evening
-        val lines = digestLines(plan, context.getString(R.string.digest_rest)) { "• ${it.title}" }
+        val lines = digestLines(plan, context.getString(R.string.digest_rest)) { line(it, today) }
         return builder()
             .setContentTitle(context.getString(title, plan.size))
             .setContentText(lines.first())
             .setStyle(Notification.BigTextStyle().bigText(lines.joinToString("\n")))
             .build()
+    }
+
+    private fun line(
+        task: Task,
+        today: LocalDate,
+    ): String {
+        val days = task.daysOpen(today)
+        if (days == 0) return "• ${task.title}"
+        val open = context.resources.getQuantityString(R.plurals.open_since, days, days)
+        return "• ${task.title} ($open)"
     }
 
     private fun builder(): Notification.Builder =

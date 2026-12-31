@@ -66,7 +66,7 @@ fun TaskListScreen(
             }
             LazyColumn(contentPadding = BUTTON_SPACE) {
                 items(state.tasks, key = Task::id) { task ->
-                    TaskRow(task, state.postponements(task), state.weeks, onEdit, onDone)
+                    TaskRow(task, state.daysOpen(task), state.postponements(task), state.weeks, onEdit, onDone)
                     HorizontalDivider()
                 }
             }
@@ -89,6 +89,7 @@ fun ProblemText(problem: Problem?) {
 @Composable
 private fun TaskRow(
     task: Task,
+    daysOpen: Int,
     postponements: Int,
     weeks: Int,
     onEdit: (String) -> Unit,
@@ -98,6 +99,7 @@ private fun TaskRow(
         modifier = Modifier.clickable { onEdit(task.id) },
         supportingContent = {
             Column {
+                DaysOpenText(daysOpen)
                 TaskDetails(task)
                 PostponementText(postponements, weeks)
             }
@@ -134,6 +136,13 @@ private fun WeeksChoice(
             FilterChip(selected = it == weeks, onClick = { onSelect(it) }, label = { Text(it.toString()) })
         }
     }
+}
+
+/** Zeigt Verpasstes, am ersten Tag bleibt die Zeile weg. */
+@Composable
+private fun DaysOpenText(days: Int) {
+    if (days == 0) return
+    Text(pluralStringResource(R.plurals.open_since, days, days), color = MaterialTheme.colorScheme.error)
 }
 
 /** Ohne Aufschub bleibt die Zeile weg. */

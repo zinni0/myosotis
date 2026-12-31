@@ -49,7 +49,7 @@ internal object SampleData {
             ),
         )
 
-    val state = UiState(tasks = tasks, now = updatedAt.plusSeconds(3600))
+    val state = UiState(tasks = tasks, now = updatedAt.plusSeconds(3600), today = day.plusDays(2))
 
     val editor = Editor(id = "2", draft = tasks[1].toDraft())
 }

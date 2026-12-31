@@ -32,16 +32,21 @@ class TaskListTest {
 
         assertEquals(NOW, tasks.single().deletedAt)
         assertEquals(NOW, tasks.single().updatedAt)
-        assertEquals(emptyList<Any>(), tasks.visible())
+        assertEquals(emptyList<Any>(), tasks.visible(due("2026-03-02").date))
     }
 
     @Test
-    fun `open tasks come first, ordered by their due date`() {
+    fun `due tasks come first by need, then later ones by date, then done ones`() {
+        val today = due("2026-03-02").date
         val done = task(id = "done", remindFrom = due("2026-01-01")).copy(doneAt = NOW)
-        val later = task(id = "later", deadline = due("2026-04-01"))
-        val sooner = task(id = "sooner", remindFrom = due("2026-03-05"))
+        val later = task(id = "later", remindFrom = due("2026-04-01"))
+        val soon = task(id = "soon", remindFrom = due("2026-03-05"))
+        val fresh = task(id = "fresh", remindFrom = due("2026-03-02"))
+        val missed = task(id = "missed", remindFrom = due("2026-02-20"))
 
-        assertEquals(listOf("sooner", "later", "done"), listOf(done, later, sooner).visible().map { it.id })
+        val visible = listOf(done, later, soon, fresh, missed).visible(today)
+
+        assertEquals(listOf("missed", "fresh", "soon", "later", "done"), visible.map { it.id })
     }
 
     @Test
