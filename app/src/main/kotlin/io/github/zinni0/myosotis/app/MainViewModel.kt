@@ -26,7 +26,7 @@ private fun SavedStateHandle.editorMemory(): EditorMemory {
     val handle = this
     return object : EditorMemory {
         override var editor: Editor?
-            get() = handle.get<HashMap<String, String>>("editor")?.let(::restoreEditor)
+            get() = restoreEditor(handle.get<Any>("editor"))
             set(value) {
                 handle["editor"] = value?.toSaved()
             }

@@ -17,6 +17,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.DEFAULT_ARGS_KEY
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.MutableCreationExtras
 import io.github.zinni0.myosotis.app.reminders.canScheduleExactAlarms
 import io.github.zinni0.myosotis.app.ui.MyosotisScreen
 import io.github.zinni0.myosotis.app.ui.PermissionHints
@@ -25,6 +28,16 @@ import io.github.zinni0.myosotis.app.ui.Permissions
 class MainActivity : ComponentActivity() {
     private val viewModel by viewModels<MainViewModel>()
     private var permissions by mutableStateOf(Permissions())
+
+    /**
+     * Die Activity ist exportiert. Extras fremder Apps dürfen nicht als Vorgabewerte im
+     * `SavedStateHandle` landen, der eigene gespeicherte Zustand bleibt davon unberührt.
+     */
+    override val defaultViewModelCreationExtras: CreationExtras
+        get() =
+            MutableCreationExtras(super.defaultViewModelCreationExtras).apply {
+                set(DEFAULT_ARGS_KEY, Bundle.EMPTY)
+            }
 
     private val notificationRequest =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { updatePermissions() }

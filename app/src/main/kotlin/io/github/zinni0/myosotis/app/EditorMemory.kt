@@ -4,6 +4,7 @@ import io.github.zinni0.myosotis.core.DueDate
 import io.github.zinni0.myosotis.core.Priority
 import io.github.zinni0.myosotis.core.RepeatBasis
 import io.github.zinni0.myosotis.core.RepeatUnit
+import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -32,8 +33,22 @@ fun Editor.toSaved(): HashMap<String, String> {
     return HashMap(values.mapNotNull { (key, value) -> value?.let { key to it } }.toMap())
 }
 
-/** Gegenstück zu [toSaved]. */
-fun restoreEditor(saved: Map<String, String>): Editor {
+/** Gegenstück zu [toSaved], `null` bei allem, was nicht von dort stammt. */
+fun restoreEditor(saved: Any?): Editor? {
+    val entries = (saved as? Map<*, *>)?.entries ?: return null
+    if (entries.any { it.key !is String || it.value !is String }) return null
+    return try {
+        parseEditor(entries.associate { it.key as String to it.value as String })
+    } catch (_: IllegalArgumentException) {
+        null
+    } catch (_: NoSuchElementException) {
+        null
+    } catch (_: DateTimeException) {
+        null
+    }
+}
+
+private fun parseEditor(saved: Map<String, String>): Editor {
     val draft =
         TaskDraft(
             remindFrom = requireNotNull(saved.due("remind")),
