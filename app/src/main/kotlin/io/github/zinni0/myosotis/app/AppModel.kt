@@ -1,6 +1,7 @@
 package io.github.zinni0.myosotis.app
 
 import io.github.zinni0.myosotis.app.reminders.ReminderScheduling
+import io.github.zinni0.myosotis.core.DigestTimes
 import io.github.zinni0.myosotis.core.Task
 import io.github.zinni0.myosotis.core.postponementCount
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,7 +11,7 @@ import kotlinx.coroutines.flow.update
 import java.time.Instant
 import java.time.ZoneId
 
-enum class Problem { UNREADABLE, SAVE_FAILED }
+enum class Problem { UNREADABLE, SAVE_FAILED, DIGEST_TIMES }
 
 /** [id] ist `null` bei einer neuen Aufgabe. */
 data class Editor(
@@ -36,6 +37,7 @@ data class UiState(
     val editor: Editor? = null,
     val weeks: Int = DEFAULT_WEEKS,
     val now: Instant = Instant.EPOCH,
+    val digestTimes: DigestTimes = DigestTimes(),
 ) {
     fun postponements(task: Task): Int = task.postponementCount(weeks, now)
 }
@@ -48,9 +50,12 @@ class AppModel(
     private val reminders: ReminderScheduling,
     private val setting: WeeksSetting,
     private val memory: EditorMemory,
+    private val digest: DigestSetting,
 ) {
     private val mutableState =
-        MutableStateFlow(UiState(editor = memory.editor, weeks = setting.weeks ?: DEFAULT_WEEKS))
+        MutableStateFlow(
+            UiState(editor = memory.editor, weeks = setting.weeks ?: DEFAULT_WEEKS, digestTimes = digest.times),
+        )
     val state: StateFlow<UiState> = mutableState.asStateFlow()
 
     fun refresh() {
@@ -60,6 +65,16 @@ class AppModel(
     fun selectWeeks(weeks: Int) {
         setting.weeks = weeks
         mutableState.update { it.copy(weeks = weeks) }
+    }
+
+    fun selectDigestTimes(times: DigestTimes) {
+        if (!times.isValid) {
+            mutableState.update { it.copy(problem = Problem.DIGEST_TIMES) }
+            return
+        }
+        digest.times = times
+        mutableState.update { it.copy(digestTimes = times) }
+        refresh()
     }
 
     fun add() = open(Editor(null, newDraft(now().atZone(zone()).toLocalDate())))

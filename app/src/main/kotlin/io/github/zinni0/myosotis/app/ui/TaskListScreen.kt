@@ -31,6 +31,7 @@ import io.github.zinni0.myosotis.app.R
 import io.github.zinni0.myosotis.app.UiState
 import io.github.zinni0.myosotis.app.WEEK_CHOICES
 import io.github.zinni0.myosotis.app.format.formatDue
+import io.github.zinni0.myosotis.core.DigestTimes
 import io.github.zinni0.myosotis.core.Task
 
 /** Platz, damit der Knopf die letzte Zeile nicht verdeckt. */
@@ -44,6 +45,7 @@ fun TaskListScreen(
     onEdit: (String) -> Unit,
     onDone: (String) -> Unit,
     onWeeks: (Int) -> Unit = {},
+    onDigestTimes: (DigestTimes) -> Unit = {},
     hints: @Composable () -> Unit = {},
 ) {
     Scaffold(
@@ -57,6 +59,7 @@ fun TaskListScreen(
         Column(Modifier.padding(padding).fillMaxSize()) {
             ProblemText(state.problem)
             hints()
+            if (state.problem != Problem.UNREADABLE) DigestTimesRow(state.digestTimes, onDigestTimes)
             if (state.tasks.isNotEmpty()) WeeksChoice(state.weeks, onWeeks)
             if (state.tasks.isEmpty() && state.problem == null) {
                 Text(stringResource(R.string.no_tasks), Modifier.padding(16.dp))
@@ -74,7 +77,12 @@ fun TaskListScreen(
 @Composable
 fun ProblemText(problem: Problem?) {
     if (problem == null) return
-    val text = if (problem == Problem.UNREADABLE) R.string.problem_unreadable else R.string.problem_save_failed
+    val text =
+        when (problem) {
+            Problem.UNREADABLE -> R.string.problem_unreadable
+            Problem.SAVE_FAILED -> R.string.problem_save_failed
+            Problem.DIGEST_TIMES -> R.string.problem_digest_times
+        }
     Text(stringResource(text), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
 }
 

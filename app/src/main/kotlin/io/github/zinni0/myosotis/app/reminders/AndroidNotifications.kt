@@ -9,12 +9,17 @@ import android.content.Intent
 import io.github.zinni0.myosotis.app.MainActivity
 import io.github.zinni0.myosotis.app.R
 import io.github.zinni0.myosotis.app.format.formatDue
+import io.github.zinni0.myosotis.core.DayPlan
+import io.github.zinni0.myosotis.core.Digest
 import io.github.zinni0.myosotis.core.Task
+import java.time.LocalDate
 
 private const val CHANNEL = "reminders"
 
 /** Die Aufgabe steckt im Tag, eine Nummer reicht deshalb. */
 private const val NOTIFICATION_ID = 0
+
+private const val DIGEST_TAG = "digest"
 
 class AndroidNotifications(
     private val context: Context,
@@ -29,6 +34,38 @@ class AndroidNotifications(
 
     override fun dismiss(taskId: String) = manager.cancel(taskId, NOTIFICATION_ID)
 
+    override fun showDigest(
+        digest: Digest,
+        plan: DayPlan,
+        today: LocalDate,
+    ) {
+        createChannel()
+        manager.notify(DIGEST_TAG, NOTIFICATION_ID, buildDigest(digest, plan))
+    }
+
+    override fun dismissDigest() = manager.cancel(DIGEST_TAG, NOTIFICATION_ID)
+
+    private fun buildDigest(
+        digest: Digest,
+        plan: DayPlan,
+    ): Notification {
+        val title = if (digest == Digest.MORNING) R.string.digest_morning else R.string.digest_evening
+        val lines = digestLines(plan, context.getString(R.string.digest_rest)) { "• ${it.title}" }
+        return builder()
+            .setContentTitle(context.getString(title, plan.size))
+            .setContentText(lines.first())
+            .setStyle(Notification.BigTextStyle().bigText(lines.joinToString("\n")))
+            .build()
+    }
+
+    private fun builder(): Notification.Builder =
+        Notification
+            .Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setCategory(Notification.CATEGORY_REMINDER)
+            .setContentIntent(openApp())
+            .setAutoCancel(true)
+
     private fun createChannel() {
         val name = context.getString(R.string.reminder_channel)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, name, NotificationManager.IMPORTANCE_DEFAULT))
@@ -36,14 +73,9 @@ class AndroidNotifications(
 
     private fun build(task: Task): Notification {
         val deadline = task.deadline?.let { context.getString(R.string.deadline_value, formatDue(it)) }
-        return Notification
-            .Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
+        return builder()
             .setContentTitle(task.title)
             .setContentText(deadline ?: task.notes.ifBlank { null })
-            .setCategory(Notification.CATEGORY_REMINDER)
-            .setContentIntent(openApp())
-            .setAutoCancel(true)
             .build()
     }
 

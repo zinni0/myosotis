@@ -5,46 +5,39 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 
 private val QUIET_FROM = LocalTime.of(22, 0)
-private val QUIET_UNTIL = LocalTime.of(8, 0)
+private val QUIET_UNTIL = LocalTime.of(7, 0)
 
 /** So viele Tage vor der `deadline` wird dichter erinnert, danach ebenso. */
 internal const val URGENT_DAYS = 2L
 
-private data class Rhythm(
-    val everyDays: Int,
-    val times: List<LocalTime>,
-)
+private fun hours(vararg hours: Int) = hours.map { LocalTime.of(it, 0) }
 
-private fun rhythm(
-    everyDays: Int,
-    vararg hours: Int,
-) = Rhythm(everyDays, hours.map { LocalTime.of(it, 0) })
+private val REGULAR_TIMES = hours(9, 13, 17, 21)
+private val URGENT_TIMES = hours(8, 10, 12, 14, 16, 18, 20)
 
-private fun Priority.rhythm(urgent: Boolean): Rhythm =
-    when (this) {
-        Priority.LATER, Priority.SOMEDAY -> if (urgent) rhythm(1, 9) else rhythm(3, 9)
-        Priority.IMPORTANT, Priority.NORMAL -> if (urgent) rhythm(1, 9, 17) else rhythm(1, 9)
-        Priority.MUST -> if (urgent) rhythm(1, 8, 10, 12, 14, 16, 18, 20) else rhythm(1, 9, 13, 17, 21)
-    }
+/** Nur Stufe 5 und Aufgaben mit fester Uhrzeit melden sich einzeln, die anderen über den Tagesplan. */
+val Task.remindsIndividually: Boolean get() = priority == Priority.MUST || remindFrom.time != null
 
 /**
- * Nächste Erinnerung nach [after], oder `null` bei erledigten und gelöschten Aufgaben.
- * Alle Uhrzeiten gelten in [zone].
+ * Nächste einzelne Erinnerung nach [after] an einem möglichen Tag, sonst `null`.
+ * Stufe 5 wiederholt sich, eine feste Uhrzeit allein meldet sich einmal. Alle Uhrzeiten gelten in [zone].
  */
 fun Task.nextReminder(
     after: Instant,
     zone: ZoneId,
 ): Instant? {
-    if (isDone || deletedAt != null) return null
-    val start = outsideQuietHours(remindFrom.date.atTime(remindFrom.time ?: LocalTime.MIDNIGHT))
-    val firstDay = maxOf(start.toLocalDate(), after.atZone(zone).toLocalDate())
+    if (!isOpen || !remindsIndividually) return null
+    val requested = outsideQuietHours(remindFrom.date.atTime(remindFrom.time ?: LocalTime.MIDNIGHT))
+    val start = firstPossibleDayFrom(requested.toLocalDate()).atTime(requested.toLocalTime())
 
     fun LocalDateTime.instant() = atZone(zone).toInstant()
 
+    if (priority != Priority.MUST) return start.instant().takeIf { it > after }
+    val firstDay = maxOf(start.toLocalDate(), after.atZone(zone).toLocalDate())
     return generateSequence(firstDay) { it.plusDays(1) }
+        .filter(::isPossibleOn)
         .flatMap { day -> remindersOn(day, start) }
         .first { it.instant() > after }
         .instant()
@@ -55,20 +48,10 @@ private fun Task.remindersOn(
     day: LocalDate,
     start: LocalDateTime,
 ): List<LocalDateTime> {
-    val daysSinceStart = ChronoUnit.DAYS.between(start.toLocalDate(), day)
-    val regular = slots(day, daysSinceStart, urgent = false).filterNot { isUrgentAt(it) }
-    val urgent = slots(day, daysSinceStart, urgent = true).filter { isUrgentAt(it) }
+    val regular = REGULAR_TIMES.map(day::atTime).filterNot { isUrgentAt(it) }
+    val urgent = URGENT_TIMES.map(day::atTime).filter { isUrgentAt(it) }
     val first = listOf(start).filter { remindFrom.time != null && it.toLocalDate() == day }
     return (first + regular + urgent).filter { it >= start }.sorted()
-}
-
-private fun Task.slots(
-    day: LocalDate,
-    daysSinceStart: Long,
-    urgent: Boolean,
-): List<LocalDateTime> {
-    val rhythm = priority.rhythm(urgent)
-    return if (daysSinceStart % rhythm.everyDays == 0L) rhythm.times.map(day::atTime) else emptyList()
 }
 
 /** Die letzten [URGENT_DAYS] Tage vor der `deadline`, ohne Uhrzeit zählt ihr Tag ganz. */

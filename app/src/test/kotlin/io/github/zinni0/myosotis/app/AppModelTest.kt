@@ -1,6 +1,8 @@
 package io.github.zinni0.myosotis.app
 
 import io.github.zinni0.myosotis.app.reminders.ReminderScheduling
+import io.github.zinni0.myosotis.core.DigestTimes
+import io.github.zinni0.myosotis.core.Priority
 import io.github.zinni0.myosotis.core.TaskStore
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -8,6 +10,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import java.time.Instant
+import java.time.LocalTime
 import kotlin.io.path.deleteExisting
 import kotlin.io.path.writeText
 
@@ -26,12 +30,18 @@ class AppModelTest {
             override var editor: Editor? = null
         }
 
+    private val digestSetting =
+        object : DigestSetting {
+            override var times = DigestTimes()
+        }
+
     private val model by lazy { newModel() }
 
     private fun newModel(): AppModel {
         val repository = TaskRepository(TaskStore(directory.resolve("tasks.json")))
-        val reminders = ReminderScheduling(repository, alarms, FakeNotifications(), FakeMemory(), { ZONE })
-        return AppModel(repository, { NOW }, { ZONE }, reminders, setting, editorMemory)
+        val reminders =
+            ReminderScheduling(repository, alarms, FakeNotifications(), FakeMemory(), { ZONE }, digestSetting::times)
+        return AppModel(repository, { NOW }, { ZONE }, reminders, setting, editorMemory, digestSetting)
     }
 
     private val state get() = model.state.value
@@ -64,7 +74,9 @@ class AppModelTest {
 
     @Test
     fun `alarms follow the tasks`() {
-        addTask("neu")
+        model.add()
+        model.change(state.editor!!.draft.copy(title = "neu", priority = Priority.MUST))
+        model.save()
         val id = state.tasks.single().id
         assertEquals(setOf(id), alarms.set.keys)
 
@@ -85,6 +97,21 @@ class AppModelTest {
 
         assertEquals(12, state.weeks)
         assertEquals(12, setting.weeks)
+    }
+
+    @Test
+    fun `the digest times can be changed`() {
+        val times = DigestTimes(LocalTime.of(6, 30), LocalTime.of(20, 0))
+
+        model.selectDigestTimes(times)
+
+        assertEquals(times, digestSetting.times)
+        assertEquals(times, state.digestTimes)
+        assertEquals(Instant.parse("2026-03-02T20:00:00Z"), alarms.digestAlarm)
+
+        model.selectDigestTimes(DigestTimes(LocalTime.of(21, 0), LocalTime.of(20, 0)))
+        assertEquals(times, digestSetting.times)
+        assertEquals(Problem.DIGEST_TIMES, state.problem)
     }
 
     @Test

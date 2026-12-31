@@ -1,6 +1,7 @@
 package io.github.zinni0.myosotis.app
 
 import io.github.zinni0.myosotis.core.DueDate
+import io.github.zinni0.myosotis.core.Priority
 import io.github.zinni0.myosotis.core.Repeat
 import io.github.zinni0.myosotis.core.Task
 import java.time.Instant
@@ -21,9 +22,11 @@ internal fun task(
     remindFrom: DueDate = due("2026-03-01"),
     deadline: DueDate? = null,
     repeat: Repeat? = null,
+    priority: Priority = Priority.NORMAL,
 ) = Task(
     id = id,
     title = "Blumen gießen",
+    priority = priority,
     remindFrom = remindFrom,
     deadline = deadline,
     repeat = repeat,

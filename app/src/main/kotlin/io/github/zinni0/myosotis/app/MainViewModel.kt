@@ -19,6 +19,7 @@ class MainViewModel(
             application.reminderScheduling(),
             application.weeksSetting(),
             savedState.editorMemory(),
+            application.digestSetting(),
         )
 }
 

@@ -2,6 +2,9 @@ package io.github.zinni0.myosotis.app
 
 import io.github.zinni0.myosotis.app.reminders.ReminderScheduling
 import io.github.zinni0.myosotis.app.reminders.ReminderState
+import io.github.zinni0.myosotis.core.Digest
+import io.github.zinni0.myosotis.core.DigestTimes
+import io.github.zinni0.myosotis.core.Priority
 import io.github.zinni0.myosotis.core.Task
 import io.github.zinni0.myosotis.core.TaskStore
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -20,48 +23,51 @@ class ReminderSchedulingTest {
     private val memory = FakeMemory()
     private val file get() = directory.resolve("tasks.json")
     private val scheduling get() =
-        ReminderScheduling(TaskRepository(TaskStore(file)), alarms, notifications, memory, { ZONE })
+        ReminderScheduling(TaskRepository(TaskStore(file)), alarms, notifications, memory, { ZONE }) { DigestTimes() }
 
-    /** Mittlere Priorität erinnert täglich um 9 Uhr. */
-    private val tomorrow = Instant.parse("2026-03-03T09:00:00Z")
+    /** Stufe 5 erinnert um 9, 13, 17 und 21 Uhr, [NOW] ist 12 Uhr. */
+    private val next = Instant.parse("2026-03-02T13:00:00Z")
+    private val afterNext = Instant.parse("2026-03-02T17:00:00Z")
+
+    private fun must(id: String = "1") = task(id, priority = Priority.MUST)
 
     private fun store(vararg tasks: Task) = TaskStore(file).save(tasks.toList())
 
     @Test
     fun `open tasks get an alarm, done and deleted ones lose it`() {
-        store(task(), task(id = "done").copy(doneAt = NOW), task(id = "gone").copy(deletedAt = NOW))
+        store(must(), must("done").copy(doneAt = NOW), must("gone").copy(deletedAt = NOW))
         alarms.set("done", NOW)
         alarms.set("gone", NOW)
         notifications.show(task(id = "done"))
 
         scheduling.replan(NOW)
 
-        assertEquals(mapOf("1" to tomorrow), alarms.set)
+        assertEquals(mapOf("1" to next), alarms.set)
         assertEquals(emptySet<String>(), notifications.shown)
     }
 
     @Test
     fun `an alarm notifies and plans the next one`() {
-        store(task())
+        store(must())
 
         scheduling.onAlarm("1", NOW, NOW)
 
         assertEquals(setOf("1"), notifications.shown)
-        assertEquals(mapOf("1" to tomorrow), alarms.set)
+        assertEquals(mapOf("1" to next), alarms.set)
     }
 
     @Test
     fun `an early alarm is not planned again`() {
-        store(task())
+        store(must())
 
-        scheduling.onAlarm("1", tomorrow, tomorrow.minusSeconds(1))
+        scheduling.onAlarm("1", next, next.minusSeconds(1))
 
-        assertEquals(mapOf("1" to tomorrow.plusSeconds(86_400)), alarms.set)
+        assertEquals(mapOf("1" to afterNext), alarms.set)
     }
 
     @Test
     fun `an alarm for a deleted task stays silent`() {
-        store(task().copy(deletedAt = NOW))
+        store(must().copy(deletedAt = NOW))
 
         scheduling.onAlarm("1", NOW, NOW)
 
@@ -71,13 +77,13 @@ class ReminderSchedulingTest {
 
     @Test
     fun `a missed reminder is made up once`() {
-        store(task())
+        store(must())
         scheduling.replan(NOW)
-        val later = tomorrow.plusSeconds(3600)
+        val later = next.plusSeconds(3600)
 
         scheduling.replan(later)
         assertEquals(setOf("1"), notifications.shown)
-        assertEquals(mapOf("1" to tomorrow.plusSeconds(86_400)), alarms.set)
+        assertEquals(mapOf("1" to afterNext), alarms.set)
 
         notifications.dismiss("1")
         scheduling.replan(later)
@@ -86,7 +92,7 @@ class ReminderSchedulingTest {
 
     @Test
     fun `a shown reminder returns after a reboot only`() {
-        store(task())
+        store(must())
         scheduling.onAlarm("1", NOW, NOW)
         notifications.dismiss("1")
 
@@ -99,21 +105,21 @@ class ReminderSchedulingTest {
 
     @Test
     fun `nothing is made up for a new or changed task`() {
-        store(task())
+        store(must())
         scheduling.replan(NOW)
         scheduling.dismiss("1")
 
-        scheduling.replan(tomorrow.plusSeconds(3600), rebooted = true)
+        scheduling.replan(next.plusSeconds(3600), rebooted = true)
 
         assertEquals(emptySet<String>(), notifications.shown)
     }
 
     @Test
     fun `making up waits until the quiet hours are over`() {
-        store(task())
+        store(must())
         scheduling.replan(NOW)
         val night = Instant.parse("2026-03-03T23:00:00Z")
-        val morning = Instant.parse("2026-03-04T08:00:00Z")
+        val morning = Instant.parse("2026-03-04T07:00:00Z")
 
         scheduling.replan(night, rebooted = true)
         scheduling.replan(night.plusSeconds(60))
@@ -132,15 +138,85 @@ class ReminderSchedulingTest {
         assertEquals(ReminderState(), ReminderState.decode("kaputt"))
     }
 
+    private val evening = Instant.parse("2026-03-02T18:00:00Z")
+
+    @Test
+    fun `the next digest is planned`() {
+        store(task())
+
+        scheduling.replan(NOW)
+
+        assertEquals(evening, alarms.digestAlarm)
+        assertEquals(null, notifications.digest)
+        assertEquals(emptyMap<String, Instant>(), alarms.set)
+    }
+
+    @Test
+    fun `the digest lists what is still open`() {
+        store(task(), task("done").copy(doneAt = NOW))
+
+        scheduling.onDigestAlarm(evening, evening)
+
+        assertEquals(Digest.EVENING to listOf("1"), notifications.digest)
+        assertEquals(Instant.parse("2026-03-03T07:00:00Z"), alarms.digestAlarm)
+    }
+
+    @Test
+    fun `without open tasks there is no digest`() {
+        store(task().copy(doneAt = NOW))
+
+        scheduling.onDigestAlarm(evening, evening)
+
+        assertEquals(null, notifications.digest)
+    }
+
+    @Test
+    fun `a missed digest is made up before the night`() {
+        store(task())
+        scheduling.replan(NOW)
+
+        scheduling.replan(evening.plusSeconds(60))
+
+        assertEquals(Digest.EVENING, notifications.digest?.first)
+    }
+
+    @Test
+    fun `no digest is made up during the night`() {
+        store(task())
+        scheduling.replan(NOW)
+
+        scheduling.replan(Instant.parse("2026-03-02T22:30:00Z"), rebooted = true)
+
+        assertEquals(null, notifications.digest)
+    }
+
+    @Test
+    fun `an unreadable file does not end the digest alarms`() {
+        file.writeText("kaputt")
+
+        scheduling.onDigestAlarm(evening, evening)
+
+        assertEquals(Instant.parse("2026-03-03T07:00:00Z"), alarms.digestAlarm)
+    }
+
+    @Test
+    fun `an alarm of a task that no longer reminds individually stays silent`() {
+        store(task())
+
+        scheduling.onAlarm("1", NOW, NOW)
+
+        assertEquals(emptySet<String>(), notifications.shown)
+    }
+
     @Test
     fun `an unreadable file changes nothing`() {
         file.writeText("kaputt")
-        alarms.set("1", tomorrow)
+        alarms.set("1", next)
 
         scheduling.replan(NOW)
         scheduling.onAlarm("1", NOW, NOW)
 
-        assertEquals(mapOf("1" to tomorrow), alarms.set)
+        assertEquals(mapOf("1" to next), alarms.set)
         assertEquals(emptySet<String>(), notifications.shown)
     }
 }

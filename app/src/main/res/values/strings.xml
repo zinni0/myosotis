@@ -63,4 +63,11 @@
         <item>Sa</item>
         <item>So</item>
     </string-array>
+    <string name="digest_morning">Heute zu tun: %1$d</string>
+    <string name="digest_evening">Noch offen: %1$d</string>
+    <string name="digest_rest">Wenn noch Luft ist:</string>
+    <string name="digest_times">Tagesplan:</string>
+    <string name="morning_at">morgens %1$s</string>
+    <string name="evening_at">abends %1$s</string>
+    <string name="problem_digest_times">Die Uhrzeit am Morgen muss vor der am Abend liegen.</string>
 </resources>
