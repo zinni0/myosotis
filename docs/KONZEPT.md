@@ -56,10 +56,12 @@ So gibt es die Logik nur einmal, für Handy und PC.
 |---|---|
 | `id` | UUID |
 | `title`, `notes` | Text |
-| `priority` | hoch, mittel, niedrig |
+| `priority` | fünf Stufen, 5 ist die höchste, 3 der Standard |
 | `remindFrom` | ab wann erinnert wird |
 | `deadline` | "bis spätestens" |
 | `repeat` | Intervall und Einheit, gerechnet ab Termin oder ab Erledigung |
+| `days` | Wochentage, an denen die Aufgabe möglich ist, ohne Angabe alle |
+| `subtasks` | Unterpunkte, nur Text und Haken |
 | `repeat.monthDay` | gewünschter Tag im Monat, falls ein kürzerer Monat ihn gekürzt hat |
 | `postponements` | Verlauf der Aufschübe: Zeitpunkt, altes und neues Datum |
 | `postponements.field` | verlegtes Datum: `remindFrom` oder `deadline` |
@@ -69,10 +71,48 @@ Beim Zusammenführen gewinnt je Aufgabe der neuere `updatedAt`. Gelöschtes
 bleibt als Markierung erhalten, damit es nicht wieder auftaucht.
 
 ## Erinnerungen
-- Ab `remindFrom`: niedrige Priorität alle paar Tage, mittlere täglich, hohe
-  mehrmals täglich, dichter kurz vor `deadline`.
-- Ruhezeit von 22 bis 8 Uhr.
+Statt vieler einzelner Meldungen gibt es einen Tagesplan.
+
+- **Morgens** (Standard 7 Uhr): was heute zu tun ist. Hervorgehoben sind
+  höchstens fünf Aufgaben, der Rest folgt "wenn noch Luft ist".
+- **Abends** (Standard 18 Uhr): was noch offen ist. Ist nichts offen, kommt
+  nichts.
+- Beide Uhrzeiten sind einstellbar.
+- **Einzeln** erinnern nur Aufgaben der Stufe 5 und Aufgaben mit fester
+  Uhrzeit.
+- Ruhezeit von 22 bis 7 Uhr.
 - `deadline` hat immer ein Datum, die Uhrzeit ist freiwillig.
+
+## Priorität
+Die Stufe sagt, wie hartnäckig erinnert werden soll. Wie dringend etwas ist,
+ergibt sich aus `deadline`.
+
+| Stufe | Name |
+|---|---|
+| 5 | Muss sein |
+| 4 | Wichtig |
+| 3 | Normal |
+| 2 | Kann warten |
+| 1 | Irgendwann |
+
+## Mögliche Tage
+Je Aufgabe lassen sich Wochentage abwählen, etwa weil Geschäfte oder Praxen
+geschlossen sind. An diesen Tagen erscheint die Aufgabe nicht im Tagesplan.
+Ein Ziel wie "bis Freitag 16 Uhr, notfalls Samstag" ergibt sich aus
+`deadline` und den möglichen Tagen.
+
+## Verpasstes
+- Bleibt offen und steht am nächsten möglichen Tag wieder im Plan, immer nur
+  einmal je Aufgabe.
+- Zeigt, seit wie vielen Tagen es offen ist, und rückt in der Liste nach oben.
+  Die gespeicherte Stufe ändert sich nicht.
+- Zählt nicht als Aufschub.
+
+## Unterpunkte und Pause
+- Unterpunkte sind eine Checkliste ohne eigene Fristen oder Erinnerungen. Bei
+  wiederkehrenden Aufgaben sind die Haken beim nächsten Mal wieder leer.
+- Eine Pause (Urlaub, Krankheit) hält Erinnerungen an, ohne dass sich danach
+  Überfälliges stapelt.
 
 ## Aufschieben
 Je Aufgabe ist sichtbar, wie oft sie in den letzten x Wochen aufgeschoben
