@@ -10,9 +10,9 @@ const val HIGHLIGHT_LIMIT = 5
 
 val Task.isOpen: Boolean get() = !isDone && deletedAt == null
 
-/** Seit wie vielen Tagen die Aufgabe liegt, gezählt ab dem ersten möglichen Tag ab `remindFrom`. */
+/** Seit wie vielen Tagen die Aufgabe liegt, gezählt ab dem ersten möglichen Tag ab [startDate]. */
 fun Task.daysOpen(today: LocalDate): Int =
-    maxOf(0, ChronoUnit.DAYS.between(firstPossibleDayFrom(remindFrom.date), today)).toInt()
+    maxOf(0, ChronoUnit.DAYS.between(firstPossibleDayFrom(startDate), today)).toInt()
 
 /**
  * Die `deadline` ist vorbei, ohne sie zählt ein verpasster Tag.
@@ -66,7 +66,7 @@ data class DayPlan(
 /** Offene Aufgaben, die [today] dran und möglich sind. */
 fun List<Task>.dayPlan(today: LocalDate): DayPlan {
     val due =
-        filter { it.isOpen && it.remindFrom.date <= today && it.isPossibleOn(today) }
+        filter { it.isOpen && it.startDate <= today && it.isPossibleOn(today) }
             .sortedWith(needOrder(today))
     return DayPlan(due.take(HIGHLIGHT_LIMIT), due.drop(HIGHLIGHT_LIMIT))
 }

@@ -14,7 +14,7 @@ fun Task.complete(
     zone: ZoneId,
 ): Task {
     if (isDone || deletedAt != null) return this
-    val completed = copy(doneAt = at, updatedAt = at)
+    val completed = copy(doneAt = at, updatedAt = at, notBefore = null)
     return if (repeat == null) completed else completed.advance(repeat, at.atZone(zone).toLocalDate())
 }
 
