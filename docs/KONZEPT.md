@@ -118,6 +118,10 @@ Ein Ziel wie "bis Freitag 16 Uhr, notfalls Samstag" ergibt sich aus
 - Je Unterpunkt ist wählbar, ob er sich vorziehen lässt. Vorzeitiges Abhaken
   startet seinen Rhythmus neu.
 - Unterpunkte haben keine eigenen Erinnerungen.
+- Einmalige Unterpunkte verschwinden nach dem Abhaken. Nicht abgehakte bleiben
+  für die nächste Runde und sind als offen aus der letzten erkennbar.
+- Eine Runde lässt sich abschließen, auch wenn noch Unterpunkte offen sind.
+- Unterpunkte lassen sich direkt an der Aufgabe schnell hinzufügen.
 
 ## Ausgefallene Runden
 - Beginnt die nächste Runde, während eine wiederkehrende Aufgabe oder ein
@@ -128,6 +132,28 @@ Ein Ziel wie "bis Freitag 16 Uhr, notfalls Samstag" ergibt sich aus
 ## Pause
 Eine Pause (Urlaub, Krankheit) hält Erinnerungen an, ohne dass sich danach
 Überfälliges oder Ausgefallenes stapelt.
+
+## Feiertage
+Das Bundesland ist wählbar, die Feiertage berechnet die App selbst. Je Aufgabe
+gilt, ob sie an Feiertagen möglich ist. Wenn nicht und ihr Ziel fällt auf
+einen Feiertag, wird sie vorgezogen und vorher darauf hingewiesen.
+
+## Wochentypen
+- Mehrere Wochentypen wechseln sich reihum ab, jeder mit Gerichten und
+  Einkaufsartikeln. Dazu gibt es Artikel, die immer dazugehören.
+- Nach dem Abschließen rückt die Reihe weiter. Beim Aussetzen bleibt sie
+  stehen, der Typ lässt sich jederzeit von Hand wählen.
+- Aussetzen zählt weder als Aufschub noch als ausgefallen.
+
+## Wäsche
+- Nach Bedarf statt nach Termin: "wird knapp" oder "brauche ich bis".
+- Schritte mit Wartezeit: waschen, aufhängen, abhängen und wegräumen.
+  Abhängen und Wegräumen sind ein Schritt.
+- Die Zahl der Wäscheständer ist einstellbar. Sind alle belegt, erinnert die
+  App zuerst ans Abräumen und zeigt, seit wann etwas hängt.
+
+## Wetter (nice to have, ganz zum Schluss)
+Regenwarnung, solange draußen Wäsche hängt, und Hinweis auf gute Waschtage.
 
 ## Oberfläche
 - Farben nach dem Vergissmeinnicht: helles Blau, Gelb als kleiner Akzent,
