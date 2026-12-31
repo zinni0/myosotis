@@ -22,7 +22,7 @@ class AppModelTest {
 
     private val model by lazy {
         val repository = TaskRepository(TaskStore(directory.resolve("tasks.json")))
-        val reminders = ReminderScheduling(repository, alarms, FakeNotifications(), { ZONE })
+        val reminders = ReminderScheduling(repository, alarms, FakeNotifications(), FakeMemory(), { ZONE })
         AppModel(repository, { NOW }, { ZONE }, reminders, setting)
     }
 

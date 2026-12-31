@@ -34,6 +34,8 @@ class ReplanReceiver : BroadcastReceiver() {
         context: Context,
         intent: Intent,
     ) {
-        if (intent.action in REPLAN_ACTIONS) context.reminderScheduling().replan(Instant.now())
+        if (intent.action !in REPLAN_ACTIONS) return
+        val rebooted = intent.action == Intent.ACTION_BOOT_COMPLETED
+        context.reminderScheduling().replan(Instant.now(), rebooted)
     }
 }

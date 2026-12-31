@@ -78,7 +78,8 @@ private fun Task.isUrgentAt(time: LocalDateTime): Boolean {
     return time >= end.minusDays(URGENT_DAYS)
 }
 
-private fun outsideQuietHours(time: LocalDateTime): LocalDateTime =
+/** [time] selbst oder, in der Ruhezeit, deren Ende. */
+fun outsideQuietHours(time: LocalDateTime): LocalDateTime =
     when {
         time.toLocalTime() < QUIET_UNTIL -> time.toLocalDate().atTime(QUIET_UNTIL)
         time.toLocalTime() >= QUIET_FROM -> time.toLocalDate().plusDays(1).atTime(QUIET_UNTIL)
