@@ -71,7 +71,12 @@ class ReminderScheduling(
         now: Instant,
         rebooted: Boolean = false,
     ) {
-        val tasks = tasks() ?: return
+        val tasks = tasks()
+        if (tasks == null) {
+            // Nach einem Neustart fehlt der Alarm. Der Merker bleibt, damit Verpasstes noch nachkommt.
+            alarms.setDigest(digestTimes().nextAfter(now, zone()))
+            return
+        }
         replanDigest(tasks, now, rebooted)
         updateDigest(tasks, now)
         tasks.forEach { task ->

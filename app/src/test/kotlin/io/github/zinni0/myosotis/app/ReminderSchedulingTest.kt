@@ -255,6 +255,15 @@ class ReminderSchedulingTest {
     }
 
     @Test
+    fun `the digest is planned after a reboot with an unreadable file`() {
+        file.writeText("kaputt")
+
+        scheduling.replan(NOW, rebooted = true)
+
+        assertEquals(evening, alarms.digestAlarm)
+    }
+
+    @Test
     fun `an alarm of a task that no longer reminds individually stays silent`() {
         store(task())
 
