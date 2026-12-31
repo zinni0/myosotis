@@ -15,10 +15,15 @@ class AppModelTest {
     lateinit var directory: Path
 
     private val alarms = FakeAlarms()
+    private val setting =
+        object : WeeksSetting {
+            override var weeks: Int? = null
+        }
 
     private val model by lazy {
         val repository = TaskRepository(TaskStore(directory.resolve("tasks.json")))
-        AppModel(repository, { NOW }, { ZONE }, ReminderScheduling(repository, alarms, FakeNotifications(), { ZONE }))
+        val reminders = ReminderScheduling(repository, alarms, FakeNotifications(), { ZONE })
+        AppModel(repository, { NOW }, { ZONE }, reminders, setting)
     }
 
     private val state get() = model.state.value
@@ -58,6 +63,20 @@ class AppModelTest {
         model.complete(id)
 
         assertEquals(emptySet<String>(), alarms.set.keys)
+    }
+
+    @Test
+    fun `postponements are counted for the chosen weeks`() {
+        addTask("neu")
+        model.edit(state.tasks.single().id)
+        model.change(state.editor!!.draft.copy(remindFrom = due("2026-03-09")))
+        model.save()
+        assertEquals(1, state.postponements(state.tasks.single()))
+
+        model.selectWeeks(12)
+
+        assertEquals(12, state.weeks)
+        assertEquals(12, setting.weeks)
     }
 
     @Test

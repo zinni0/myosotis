@@ -2,6 +2,7 @@ package io.github.zinni0.myosotis.app
 
 import io.github.zinni0.myosotis.app.reminders.ReminderScheduling
 import io.github.zinni0.myosotis.core.Task
+import io.github.zinni0.myosotis.core.postponementCount
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,11 +19,26 @@ data class Editor(
     val showErrors: Boolean = false,
 )
 
+/** Zur Auswahl stehende Zeiträume für die Zahl der Aufschübe. */
+val WEEK_CHOICES = listOf(1, 2, 4, 8, 12)
+
+private const val DEFAULT_WEEKS = 4
+
+/** Merkt sich den gewählten Zeitraum über das Beenden der App hinaus. */
+interface WeeksSetting {
+    var weeks: Int?
+}
+
+/** [now] ist der Stand, ab dem die Aufschübe rückwärts gezählt werden. */
 data class UiState(
     val tasks: List<Task> = emptyList(),
     val problem: Problem? = null,
     val editor: Editor? = null,
-)
+    val weeks: Int = DEFAULT_WEEKS,
+    val now: Instant = Instant.EPOCH,
+) {
+    fun postponements(task: Task): Int = task.postponementCount(weeks, now)
+}
 
 /** Zustand der Oberfläche und was die Bedienung daran ändert. */
 class AppModel(
@@ -30,12 +46,18 @@ class AppModel(
     private val now: () -> Instant,
     private val zone: () -> ZoneId,
     private val reminders: ReminderScheduling,
+    private val setting: WeeksSetting,
 ) {
-    private val mutableState = MutableStateFlow(UiState())
+    private val mutableState = MutableStateFlow(UiState(weeks = setting.weeks ?: DEFAULT_WEEKS))
     val state: StateFlow<UiState> = mutableState.asStateFlow()
 
     fun refresh() {
         if (show(repository.read())) reminders.replan(now())
+    }
+
+    fun selectWeeks(weeks: Int) {
+        setting.weeks = weeks
+        mutableState.update { it.copy(weeks = weeks) }
     }
 
     fun add() = open(Editor(null, newDraft(now().atZone(zone()).toLocalDate())))
@@ -85,8 +107,8 @@ class AppModel(
     private fun show(result: StoreResult): Boolean {
         mutableState.update {
             when (result) {
-                is StoreResult.Success -> it.copy(tasks = result.tasks.visible(), problem = null)
-                StoreResult.Unreadable -> UiState(problem = Problem.UNREADABLE)
+                is StoreResult.Success -> it.copy(tasks = result.tasks.visible(), problem = null, now = now())
+                StoreResult.Unreadable -> UiState(problem = Problem.UNREADABLE, weeks = it.weeks)
                 StoreResult.SaveFailed -> it.copy(problem = Problem.SAVE_FAILED)
             }
         }

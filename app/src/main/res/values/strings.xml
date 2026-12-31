@@ -44,4 +44,10 @@
     <string name="notifications_off">Benachrichtigungen sind ausgeschaltet, es wird nicht erinnert.</string>
     <string name="exact_alarms_off">Ohne Erlaubnis für exakte Alarme kommen Erinnerungen verspätet.</string>
     <string name="allow">Erlauben</string>
+    <string name="postponements_weeks">Aufschübe, Wochen:</string>
+    <string name="postponed_count">%1$d× aufgeschoben %2$s</string>
+    <plurals name="last_weeks">
+        <item quantity="one">in der letzten Woche</item>
+        <item quantity="other">in den letzten %1$d Wochen</item>
+    </plurals>
 </resources>

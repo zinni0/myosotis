@@ -15,5 +15,6 @@ class MainViewModel(
             Instant::now,
             ZoneId::systemDefault,
             application.reminderScheduling(),
+            application.weeksSetting(),
         )
 }

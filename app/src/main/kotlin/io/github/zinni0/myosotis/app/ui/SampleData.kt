@@ -1,8 +1,11 @@
 package io.github.zinni0.myosotis.app.ui
 
 import io.github.zinni0.myosotis.app.Editor
+import io.github.zinni0.myosotis.app.UiState
 import io.github.zinni0.myosotis.app.toDraft
 import io.github.zinni0.myosotis.core.DueDate
+import io.github.zinni0.myosotis.core.PostponedField
+import io.github.zinni0.myosotis.core.Postponement
 import io.github.zinni0.myosotis.core.Priority
 import io.github.zinni0.myosotis.core.Repeat
 import io.github.zinni0.myosotis.core.RepeatBasis
@@ -25,6 +28,7 @@ internal object SampleData {
                 priority = Priority.HIGH,
                 remindFrom = DueDate(day),
                 deadline = DueDate(day.plusWeeks(3), LocalTime.of(18, 0)),
+                postponements = listOf(Postponement(updatedAt, PostponedField.DEADLINE, DueDate(day), DueDate(day))),
                 updatedAt = updatedAt,
             ),
             Task(
@@ -44,6 +48,8 @@ internal object SampleData {
                 updatedAt = updatedAt,
             ),
         )
+
+    val state = UiState(tasks = tasks, now = updatedAt.plusSeconds(3600))
 
     val editor = Editor(id = "2", draft = tasks[1].toDraft())
 }

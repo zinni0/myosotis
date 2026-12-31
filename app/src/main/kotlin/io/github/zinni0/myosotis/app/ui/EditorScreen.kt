@@ -28,9 +28,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.zinni0.myosotis.app.DraftError
 import io.github.zinni0.myosotis.app.Editor
-import io.github.zinni0.myosotis.app.Problem
 import io.github.zinni0.myosotis.app.R
 import io.github.zinni0.myosotis.app.TaskDraft
+import io.github.zinni0.myosotis.app.UiState
 import io.github.zinni0.myosotis.app.errors
 import io.github.zinni0.myosotis.core.Priority
 
@@ -45,7 +45,7 @@ class EditorActions(
 @Composable
 fun EditorScreen(
     editor: Editor,
-    problem: Problem?,
+    state: UiState,
     actions: EditorActions,
 ) {
     val title = if (editor.id == null) R.string.add_task else R.string.edit_task
@@ -68,7 +68,8 @@ fun EditorScreen(
                     .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            ProblemText(problem)
+            ProblemText(state.problem)
+            state.tasks.find { it.id == editor.id }?.let { PostponementText(state.postponements(it), state.weeks) }
             EditorFields(editor, actions.change)
             Button(onClick = actions.save, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.save)) }
             if (editor.id != null) DeleteButton(actions.delete)
@@ -139,6 +140,6 @@ private fun DeleteButton(onDelete: () -> Unit) {
 @Composable
 private fun EditorPreview() {
     MaterialTheme {
-        EditorScreen(SampleData.editor, problem = null, actions = EditorActions({}, {}, {}, {}))
+        EditorScreen(SampleData.editor, SampleData.state, actions = EditorActions({}, {}, {}, {}))
     }
 }
