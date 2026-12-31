@@ -51,6 +51,11 @@ fun TodayHeader(
         }
         Text(formatDayHeading(date), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(stringResource(R.string.progress, list.doneToday, list.total))
-        LinearProgressIndicator(progress = { list.progress }, modifier = Modifier.fillMaxWidth())
+        LinearProgressIndicator(
+            progress = { list.progress },
+            modifier = Modifier.fillMaxWidth(),
+            // Ohne den Endpunkt rechts.
+            drawStopIndicator = {},
+        )
     }
 }

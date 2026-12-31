@@ -39,14 +39,17 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import io.github.zinni0.myosotis.app.MetaPart
 import io.github.zinni0.myosotis.app.R
 import io.github.zinni0.myosotis.app.UiState
-import io.github.zinni0.myosotis.app.format.formatDate
 import io.github.zinni0.myosotis.app.format.formatDue
+import io.github.zinni0.myosotis.app.format.formatShortDate
+import io.github.zinni0.myosotis.app.metaParts
 import io.github.zinni0.myosotis.core.Priority
 import io.github.zinni0.myosotis.core.Task
 import io.github.zinni0.myosotis.core.canReopen
 import io.github.zinni0.myosotis.core.canUndoSkip
+import java.time.LocalDate
 
 /** Kompakte Zeile: Haken, Titel, eine Meta-Zeile, Stufe. [checked] zeigt eine erledigte Runde. */
 @Composable
@@ -128,39 +131,38 @@ private fun MetaLine(
 ) {
     val text = if (checked) AnnotatedString(stringResource(R.string.done_section)) else openMeta(task, state)
     if (text.isEmpty()) return
-    Text(
-        text,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** Überfälliges zuerst und mit Wort, damit es nicht abgeschnitten wird und nicht nur an der Farbe hängt. */
+/** Überfälliges zuerst und mit Wort, damit es nicht nur an der Farbe hängt. */
 @Composable
 private fun openMeta(
     task: Task,
     state: UiState,
 ): AnnotatedString {
-    val days = state.daysOpen(task)
-    val postponed = state.postponements(task)
-    val parts =
-        listOfNotNull(
-            state.startsOn(task)?.let { stringResource(R.string.starts_on, formatDate(it)) },
-            task.deadline?.let { stringResource(R.string.until, formatDue(it)) },
-            if (days > 0) pluralStringResource(R.plurals.open_since, days, days) else null,
-            if (task.repeat != null) stringResource(R.string.repeats) else null,
-            if (postponed > 0) stringResource(R.string.postponed_short, postponed) else null,
-        ).joinToString(" · ")
-    val overdue = if (state.isOverdue(task)) stringResource(R.string.overdue) else null
     val overdueStyle = SpanStyle(color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold)
+    val texts = state.metaParts(task).map { it to metaText(it, state.today) }
     return buildAnnotatedString {
-        if (overdue != null) withStyle(overdueStyle) { append(overdue) }
-        if (overdue != null && parts.isNotEmpty()) append(" · ")
-        append(parts)
+        texts.forEachIndexed { index, (part, text) ->
+            if (index > 0) append(" · ")
+            if (part == MetaPart.Overdue) withStyle(overdueStyle) { append(text) } else append(text)
+        }
     }
 }
+
+@Composable
+private fun metaText(
+    part: MetaPart,
+    today: LocalDate,
+): String =
+    when (part) {
+        MetaPart.Overdue -> stringResource(R.string.overdue)
+        is MetaPart.StartsOn -> stringResource(R.string.starts_on, formatShortDate(part.date, today))
+        is MetaPart.Until -> stringResource(R.string.until, formatDue(part.deadline, today))
+        is MetaPart.OpenSince -> pluralStringResource(R.plurals.open_since, part.days, part.days)
+        MetaPart.Repeats -> stringResource(R.string.repeats)
+        is MetaPart.Postponed -> stringResource(R.string.postponed_short, part.count)
+    }
 
 /** Die Stufe als fünf Punkte, die Zahl der gefüllten sagt sie auch ohne Farbe. */
 @Composable

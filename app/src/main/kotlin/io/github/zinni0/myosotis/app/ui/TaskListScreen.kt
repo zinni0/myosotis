@@ -3,12 +3,16 @@ package io.github.zinni0.myosotis.app.ui
 import android.content.res.Configuration
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -58,8 +62,7 @@ class ListActions(
     val digestTimes: (DigestTimes) -> Unit = {},
 )
 
-/** Unten Platz, damit der Knopf die letzte Zeile nicht verdeckt. */
-private val LIST_PADDING = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 88.dp)
+private val LIST_PADDING = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 8.dp)
 
 @Composable
 fun TaskListScreen(
@@ -72,15 +75,23 @@ fun TaskListScreen(
     UndoSnackbar(state.undoOffer, snackbar, actions)
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
-        floatingActionButton = {
-            if (state.problem != Problem.UNREADABLE) {
-                ExtendedFloatingActionButton(onClick = actions.add) { Text(stringResource(R.string.add_task)) }
-            }
-        },
+        // Auch Kameraausschnitte freihalten, nicht nur die Leisten.
+        contentWindowInsets = WindowInsets.safeDrawing,
+        // Als eigene Leiste unter der Liste verdeckt der Knopf keine Zeile.
+        bottomBar = { if (state.problem != Problem.UNREADABLE) AddBar(actions.add) },
     ) { padding ->
         TodayContent(state, actions, hints, { settings = true }, Modifier.padding(padding))
     }
     if (settings) SettingsDialog(state, actions) { settings = false }
+}
+
+@Composable
+private fun AddBar(onAdd: () -> Unit) {
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        ExtendedFloatingActionButton(onClick = onAdd, modifier = Modifier.align(Alignment.CenterEnd)) {
+            Text(stringResource(R.string.add_task))
+        }
+    }
 }
 
 @Composable
