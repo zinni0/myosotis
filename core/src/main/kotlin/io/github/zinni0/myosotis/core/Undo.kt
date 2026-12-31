@@ -40,6 +40,7 @@ private fun Task.restore(
         notBefore = before.notBefore,
         doneAt = before.doneAt,
         postponements = before.postponements,
+        missed = before.missed,
         // Seit der Aktion Hinzugefügtes bleibt.
         subtasks = before.subtasks + subtasks.filter { added -> before.subtasks.none { it.id == added.id } },
         undo = before.undo,

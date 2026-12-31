@@ -54,9 +54,10 @@ fun Task.checkSubtask(
         if (subtask.once) {
             subtasks - subtask
         } else {
-            subtasks.map { if (it.id == id) it.copy(doneAt = at, carried = false) else it }
+            subtasks.map { if (it.id == id) it.copy(doneAt = at, carried = false, missed = 0) else it }
         }
-    val checked = copy(subtasks = remaining, updatedAt = at)
+    val checked =
+        copy(subtasks = remaining, updatedAt = at).recordMissed(at, missedRounds(subtask, today, zone), id)
     val roundDone =
         wasDue && startDate <= today && remaining.none { checked.stateOf(it, today, zone) == SubtaskState.DUE }
     val result = if (roundDone) checked.complete(at, zone) else checked
@@ -74,7 +75,11 @@ fun Task.uncheckSubtask(
         generateSequence(undo) { it.undo }
             .firstNotNullOfOrNull { state -> state.subtasks.find { it.id == id && it.doneAt != current.doneAt } }
             ?: current.copy(doneAt = null)
-    return copy(subtasks = subtasks.map { if (it.id == id) before else it }, updatedAt = at).remembering(this)
+    return copy(
+        subtasks = subtasks.map { if (it.id == id) before else it },
+        missed = missed.filterNot { it.subtaskId == id && it.at == current.doneAt },
+        updatedAt = at,
+    ).remembering(this)
 }
 
 /** Schnell hinzugefügte Unterpunkte sind einmalig. */
@@ -92,6 +97,28 @@ internal fun Task.closeRound(
     zone: ZoneId,
 ): List<Subtask> =
     subtasks.map {
-        val open = stateOf(it, today, zone) == SubtaskState.DUE
-        if (it.rhythm == null) it.copy(doneAt = null, carried = open) else it.copy(carried = open)
+        val state = stateOf(it, today, zone)
+        val open = state == SubtaskState.DUE
+        val closed = it.copy(carried = open)
+        when {
+            // Wer offen bleibt, hat diese Runde verpasst.
+            it.rhythm == null -> {
+                val missed =
+                    when {
+                        open -> missedRounds(it, today, zone) + 1
+                        state == SubtaskState.CHECKED -> 0
+                        else -> it.missed
+                    }
+                closed.copy(doneAt = null, missed = missed)
+            }
+
+            // Nie abgehakt zählt ab `remindFrom`, das gleich weiterrückt.
+            open && it.doneAt == null -> {
+                closed.copy(missed = missedRounds(it, today, zone))
+            }
+
+            else -> {
+                closed
+            }
+        }
     }

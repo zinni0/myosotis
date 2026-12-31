@@ -100,6 +100,7 @@ private fun hint(
     listOfNotNull(
         if (line.subtask.carried) stringResource(R.string.carried) else null,
         if (line.subtask.once) stringResource(R.string.kind_once) else null,
+        if (line.missed > 0) stringResource(R.string.missed_rounds, line.missed) else null,
         line.again?.let { stringResource(R.string.again_on, formatShortDate(it, state.today)) },
     ).joinToString(" · ")
 

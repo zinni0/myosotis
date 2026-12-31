@@ -180,6 +180,7 @@ private fun metaText(
         MetaPart.Overdue -> stringResource(R.string.overdue)
         is MetaPart.StartsOn -> stringResource(R.string.starts_on, formatShortDate(part.date, today))
         is MetaPart.Until -> stringResource(R.string.until, formatDue(part.deadline, today))
+        is MetaPart.Missed -> stringResource(R.string.missed_rounds, part.rounds)
         is MetaPart.OpenSince -> pluralStringResource(R.plurals.open_since, part.days, part.days)
         MetaPart.Repeats -> stringResource(R.string.repeats)
         is MetaPart.Postponed -> stringResource(R.string.postponed_short, part.count)

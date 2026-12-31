@@ -39,7 +39,7 @@ internal object SampleData {
                 notes = "Auch die auf dem Balkon",
                 subtasks =
                     listOf(
-                        Subtask(id = "s1", title = "Balkon"),
+                        Subtask(id = "s1", title = "Balkon", missed = 1),
                         Subtask(id = "s2", title = "Kakteen", rhythm = Rhythm(3, RepeatUnit.WEEKS), doneAt = updatedAt),
                         Subtask(id = "s3", title = "Dünger kaufen", once = true, carried = true),
                     ),

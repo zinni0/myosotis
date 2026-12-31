@@ -25,6 +25,13 @@ und in den [Issues](https://github.com/zinni0/myosotis/issues).
   erlauben. Manche Hersteller verzögern sie durch Akkusparen (bei Samsung
   "Schlafende Apps").
 - Verpasstes bleibt offen, zeigt seit wie vielen Tagen und rückt nach oben.
+- Unterpunkte je Aufgabe: mit der Aufgabe, mit eigenem Rhythmus oder einmalig,
+  wahlweise vorziehbar. Zugeklappt stehen die fälligen da, neue lassen sich
+  direkt an der Aufgabe hinzufügen. Der letzte fällige Haken erledigt die Runde.
+- Ausgefallene Runden werden je Aufgabe und Unterpunkt gezählt, die Aufgabe
+  steht trotzdem nur einmal da.
+- Erledigen, Abhaken und "Heute nicht" lassen sich rückgängig machen, auch
+  nach einem Neustart.
 - Startseite "Heute" mit Fortschritt: Überfällig, Heute (höchstens fünf),
   eingeklappt "Wenn noch Luft ist", "Später" und "Erledigt".
 - "Heute nicht" verschiebt nur die laufende Runde auf den nächsten möglichen

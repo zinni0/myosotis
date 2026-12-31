@@ -20,7 +20,10 @@ fun Task.complete(
         if (repeat == null) {
             completed
         } else {
-            completed.copy(subtasks = closeRound(today, zone)).advance(repeat, today)
+            completed
+                .copy(subtasks = closeRound(today, zone))
+                .recordMissed(at, missedRounds(today))
+                .advance(repeat, today)
         }
     return result.remembering(this)
 }

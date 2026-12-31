@@ -18,6 +18,13 @@ class MetaPartTest {
     }
 
     @Test
+    fun `missed rounds are shown`() {
+        val task = task(deadline = due("2026-02-16"), remindFrom = due("2026-02-16"), repeat = weekly)
+
+        assertEquals(listOf(MetaPart.Overdue, MetaPart.Missed(2)), state.metaParts(task))
+    }
+
+    @Test
     fun `with a start date nothing is called overdue`() {
         val task = task(repeat = weekly).copy(notBefore = due("2026-03-05").date)
 

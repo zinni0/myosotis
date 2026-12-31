@@ -118,6 +118,16 @@ data class Subtask(
     val doneAt: Instant? = null,
     /** Offen aus der letzten Runde. */
     val carried: Boolean = false,
+    /** Ausgefallene Runden vor der laufenden, siehe [missedRounds]. */
+    val missed: Int = 0,
+)
+
+/** [count] Runden fielen aus, bis am [at] abgehakt wurde, ohne [subtaskId] die der Aufgabe. */
+@Serializable
+data class MissedRounds(
+    val at: Instant,
+    val count: Int,
+    val subtaskId: String? = null,
 )
 
 @Serializable
@@ -135,6 +145,8 @@ data class Task(
     val notBefore: LocalDate? = null,
     val postponements: List<Postponement> = emptyList(),
     val subtasks: List<Subtask> = emptyList(),
+    /** Verlauf der ausgefallenen Runden. */
+    val missed: List<MissedRounds> = emptyList(),
     val doneAt: Instant? = null,
     val deletedAt: Instant? = null,
     val updatedAt: Instant,

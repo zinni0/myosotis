@@ -12,6 +12,7 @@ import io.github.zinni0.myosotis.core.firstPossibleDayFrom
 import io.github.zinni0.myosotis.core.isOpen
 import io.github.zinni0.myosotis.core.isOverdue
 import io.github.zinni0.myosotis.core.isPossibleOn
+import io.github.zinni0.myosotis.core.missedRounds
 import io.github.zinni0.myosotis.core.postponementCount
 import io.github.zinni0.myosotis.core.startDate
 import io.github.zinni0.myosotis.core.stateOf
@@ -35,6 +36,7 @@ data class SubtaskLine(
     val state: SubtaskState,
     val canCheck: Boolean,
     val again: LocalDate?,
+    val missed: Int = 0,
 )
 
 /** Angebot, die eben ausgeführte Aktion zurückzunehmen. */
@@ -95,8 +97,10 @@ data class UiState(
         task.subtasks.map {
             val state = task.stateOf(it, today, zone)
             val again = it.dueAgain(zone).takeIf { _ -> state == SubtaskState.AHEAD }
-            SubtaskLine(it, state, task.canCheck(it, today, zone), again)
+            SubtaskLine(it, state, task.canCheck(it, today, zone), again, task.missedRounds(it, today, zone))
         }
+
+    fun missedRounds(task: Task): Int = task.missedRounds(today)
 
     fun postponements(task: Task): Int = task.postponementCount(weeks, now)
 }

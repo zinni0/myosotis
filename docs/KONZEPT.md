@@ -66,6 +66,7 @@ So gibt es die Logik nur einmal, für Handy und PC.
 | `repeat.monthDay` | gewünschter Tag im Monat, falls ein kürzerer Monat ihn gekürzt hat |
 | `postponements` | Verlauf der Aufschübe: Zeitpunkt, altes und neues Datum |
 | `postponements.field` | verlegtes Datum: `remindFrom` oder `deadline` |
+| `missed` | Verlauf der ausgefallenen Runden je Aufgabe und Unterpunkt |
 | `doneAt`, `deletedAt`, `updatedAt` | Status und Zusammenführen |
 | `undo` | Stand vor den letzten Aktionen, für "Rückgängig" |
 

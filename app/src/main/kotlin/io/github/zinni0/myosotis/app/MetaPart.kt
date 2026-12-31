@@ -16,6 +16,10 @@ sealed interface MetaPart {
         val deadline: DueDate,
     ) : MetaPart
 
+    data class Missed(
+        val rounds: Int,
+    ) : MetaPart
+
     data class OpenSince(
         val days: Int,
     ) : MetaPart
@@ -32,9 +36,11 @@ fun UiState.metaParts(task: Task): List<MetaPart> {
     val startsOn = startsOn(task)
     val since = daysOpen(task).takeIf { it > 0 }?.let(MetaPart::OpenSince)
     val until = task.deadline?.let(MetaPart::Until)
+    val missed = missedRounds(task).takeIf { it > 0 }?.let(MetaPart::Missed)
     // Steht schon ein Startdatum da, wäre "Überfällig" daneben widersprüchlich.
-    if (startsOn == null && isOverdue(task)) return listOfNotNull(MetaPart.Overdue, since ?: until)
+    if (startsOn == null && isOverdue(task)) return listOfNotNull(MetaPart.Overdue, missed ?: since ?: until)
     return listOfNotNull(
+        missed,
         startsOn?.let(MetaPart::StartsOn),
         until,
         since,
