@@ -21,6 +21,8 @@ fun List<Task>.visible(today: LocalDate): List<Task> =
     filter { it.deletedAt == null }
         .sortedWith(
             compareBy<Task> { it.group(today) }
+                // Zuletzt Erledigtes zuerst.
+                .thenByDescending { if (it.isDone) it.doneAt else null }
                 .thenBy { if (it.group(today) == Group.LATER) it.remindFrom.date else LocalDate.MIN }
                 .then(needOrder(today)),
         )

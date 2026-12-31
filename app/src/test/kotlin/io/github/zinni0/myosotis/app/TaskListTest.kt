@@ -62,6 +62,14 @@ class TaskListTest {
     }
 
     @Test
+    fun `the latest done task comes first`() {
+        val older = task(id = "older").copy(doneAt = NOW.minusSeconds(60))
+        val newer = task(id = "newer").copy(doneAt = NOW)
+
+        assertEquals(listOf("newer", "older"), listOf(older, newer).visible(due("2026-03-02").date).map { it.id })
+    }
+
+    @Test
     fun `saving without id adds a task`() {
         val tasks = listOf(task()).save(null, task().toDraft().copy(title = "neu"), NOW)
 
