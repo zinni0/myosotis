@@ -44,16 +44,28 @@ class AndroidNotifications(
         manager.notify(DIGEST_TAG, NOTIFICATION_ID, buildDigest(digest, plan, today))
     }
 
+    override fun updateDigest(
+        digest: Digest,
+        plan: DayPlan,
+        today: LocalDate,
+    ) {
+        if (manager.activeNotifications.none { it.tag == DIGEST_TAG }) return
+        val update = buildDigest(digest, plan, today, silent = true)
+        manager.notify(DIGEST_TAG, NOTIFICATION_ID, update)
+    }
+
     override fun dismissDigest() = manager.cancel(DIGEST_TAG, NOTIFICATION_ID)
 
     private fun buildDigest(
         digest: Digest,
         plan: DayPlan,
         today: LocalDate,
+        silent: Boolean = false,
     ): Notification {
         val title = if (digest == Digest.MORNING) R.string.digest_morning else R.string.digest_evening
         val lines = digestLines(plan, context.getString(R.string.digest_rest)) { line(it, today) }
         return builder()
+            .setOnlyAlertOnce(silent)
             .setContentTitle(context.getString(title, plan.size))
             .setContentText(lines.first())
             .setStyle(Notification.BigTextStyle().bigText(lines.joinToString("\n")))

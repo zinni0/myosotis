@@ -212,6 +212,30 @@ class ReminderSchedulingTest {
     }
 
     @Test
+    fun `a change updates the visible digest with what is left`() {
+        store(task(), task("2"))
+        scheduling.onDigestAlarm(evening, evening)
+
+        store(task().copy(doneAt = NOW), task("2"))
+        scheduling.dismiss("1")
+        scheduling.replan(evening.plusSeconds(60))
+        assertEquals(Digest.EVENING to listOf("2"), notifications.digest)
+
+        store(task().copy(doneAt = NOW), task("2").copy(doneAt = NOW))
+        scheduling.replan(evening.plusSeconds(120))
+        assertEquals(null, notifications.digest)
+    }
+
+    @Test
+    fun `a change does not bring up a digest`() {
+        store(task())
+
+        scheduling.replan(NOW)
+
+        assertEquals(null, notifications.digest)
+    }
+
+    @Test
     fun `no digest is made up during the night`() {
         store(task())
         scheduling.replan(NOW)

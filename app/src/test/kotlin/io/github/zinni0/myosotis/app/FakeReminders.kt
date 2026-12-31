@@ -59,6 +59,14 @@ internal class FakeNotifications : ReminderNotifications {
         this.digest = digest to (plan.highlighted + plan.rest).map { it.id }
     }
 
+    override fun updateDigest(
+        digest: Digest,
+        plan: DayPlan,
+        today: LocalDate,
+    ) {
+        if (this.digest != null) showDigest(digest, plan, today)
+    }
+
     override fun dismissDigest() {
         digest = null
     }

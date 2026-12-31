@@ -41,6 +41,13 @@ interface ReminderNotifications {
         today: LocalDate,
     )
 
+    /** Ersetzt eine noch sichtbare Sammelmeldung, ohne erneut auf sie aufmerksam zu machen. */
+    fun updateDigest(
+        digest: Digest,
+        plan: DayPlan,
+        today: LocalDate,
+    )
+
     fun dismissDigest()
 }
 
@@ -66,6 +73,7 @@ class ReminderScheduling(
     ) {
         val tasks = tasks() ?: return
         replanDigest(tasks, now, rebooted)
+        updateDigest(tasks, now)
         tasks.forEach { task ->
             val state = memory[task.id]
             val missed = state.next != null && state.next <= now
@@ -99,11 +107,6 @@ class ReminderScheduling(
 
     /** Die Aufgabe wurde geändert, Gezeigtes und Verpasstes sind damit überholt. */
     fun dismiss(taskId: String) {
-        notifications.dismissDigest()
-        forget(taskId)
-    }
-
-    private fun forget(taskId: String) {
         notifications.dismiss(taskId)
         memory.forget(taskId)
     }
@@ -135,6 +138,21 @@ class ReminderScheduling(
         val today = now.atZone(zone()).toLocalDate()
         val plan = tasks.dayPlan(today)
         if (plan.size == 0) notifications.dismissDigest() else notifications.showDigest(digest, plan, today)
+    }
+
+    private fun updateDigest(
+        tasks: List<Task>,
+        now: Instant,
+    ) {
+        val local = now.atZone(zone()).toLocalDateTime()
+        // Vor dem ersten Plan des Tages kann nur noch der von gestern Abend sichtbar sein.
+        val digest = digestTimes().digestAt(local.toLocalTime()) ?: Digest.EVENING
+        val plan = tasks.dayPlan(local.toLocalDate())
+        if (plan.size == 0) {
+            notifications.dismissDigest()
+        } else {
+            notifications.updateDigest(digest, plan, local.toLocalDate())
+        }
     }
 
     private fun planDigest(after: Instant) {
@@ -181,7 +199,7 @@ class ReminderScheduling(
         if (task.isOpen) {
             memory[task.id] = ReminderState(next, shown = shown)
         } else {
-            forget(task.id)
+            dismiss(task.id)
         }
     }
 
