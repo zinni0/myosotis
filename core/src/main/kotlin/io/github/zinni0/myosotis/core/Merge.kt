@@ -112,8 +112,10 @@ private fun combine(
     val newer = compareByDescending<Task> { it.updatedAt }.thenByDescending { it.toString() }
     val (preferred, other) = listOf(local, remote).sortedWith(newer)
     val sides = Sides(base, preferred, other)
-    // Eine Erledigung geht nicht verloren. Bei zweien zählt die spätere.
-    val done = listOf(preferred, other).filter { it.isCompletedSince(base) }.sortedByDescending { it.doneAt }
+    // Eine Erledigung geht nicht verloren.
+    // Die weiter fortgeschrittene Runde zählt, bei derselben die spätere Erledigung.
+    val furthest = compareByDescending<Task> { it.remindFrom.date }.thenByDescending { it.doneAt }
+    val done = listOf(preferred, other).filter { it.isCompletedSince(base) }.sortedWith(furthest)
     val completed = done.firstOrNull()
     val round = roundEnd(done)
     val subtasks = mergeSubtasks(sides, round)

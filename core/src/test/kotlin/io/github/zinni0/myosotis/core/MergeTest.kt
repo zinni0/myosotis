@@ -283,6 +283,17 @@ class MergeTest {
     }
 
     @Test
+    fun `the round completed further wins over a later completion`() {
+        val twice = weekly.complete(early, zone).complete(early.plusSeconds(1), zone)
+        val once = weekly.complete(late, zone)
+
+        val result = merged(weekly, twice, once)
+
+        assertEquals(twice.remindFrom, result.remindFrom)
+        assertEquals(twice.doneAt, result.doneAt)
+    }
+
+    @Test
     fun `editing wins against deleting`() {
         assertNull(merged(weekly, weekly.deleted(late), weekly.titled("Balkon", early)).deletedAt)
         assertEquals(late, merged(weekly, weekly.deleted(late), weekly).deletedAt)
