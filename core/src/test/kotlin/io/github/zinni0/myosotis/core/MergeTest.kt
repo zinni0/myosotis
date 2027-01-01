@@ -305,6 +305,18 @@ class MergeTest {
     }
 
     @Test
+    fun `a removed but checked subtask stays when merging completes the round`() {
+        val three = weekly.copy(subtasks = weekly.subtasks + Subtask(id = "soil", title = "Erde"))
+        val local = three.without("leaves", early).checkSubtask("cactus", late, zone)
+        val remote = three.checkSubtask("leaves", late, zone).without("soil", late)
+
+        val result = merged(three, local, remote)
+
+        assertEquals(due("2027-01-11"), result.remindFrom)
+        assertEquals(listOf("cactus", "leaves"), result.subtasks.map { it.id }.sorted())
+    }
+
+    @Test
     fun `editing wins against deleting`() {
         assertNull(merged(weekly, weekly.deleted(late), weekly.titled("Balkon", early)).deletedAt)
         assertEquals(late, merged(weekly, weekly.deleted(late), weekly).deletedAt)

@@ -69,18 +69,25 @@ private fun <T : Any> mergeEntry(
     return (first ?: second)?.takeIf { base == null || edited(base, it) }
 }
 
-/** Die Reihenfolge der Seite, die umsortiert hat, sonst die von [preferred]. Neues der anderen folgt. */
+/**
+ * Die Reihenfolge der Seite, die umsortiert hat, sonst die von [preferred]. Neues der anderen folgt,
+ * was nur sie noch aus [base] hat, bleibt hinter seinem Vorgänger.
+ */
 private fun mergeOrder(
     base: List<String>,
     preferred: List<String>,
     other: List<String>,
 ): List<String> {
     val onlyOtherSorted = isReordered(base, other) && !isReordered(base, preferred)
-    return if (onlyOtherSorted || preferred == base) {
-        (other + preferred).distinct()
-    } else {
-        (preferred + other).distinct()
+    val (leading, following) =
+        if (onlyOtherSorted || preferred == base) other to preferred else preferred to other
+    val result = leading.toMutableList()
+    following.forEachIndexed { index, id ->
+        if (id in result) return@forEachIndexed
+        val position = if (id in base) result.indexOf(following.getOrNull(index - 1)) + 1 else result.size
+        result.add(position, id)
     }
+    return result
 }
 
 /** Nur die gemeinsamen zählen, Hinzufügen und Entfernen sortiert nicht um. */
@@ -140,13 +147,14 @@ private class RoundEnd(
     val closer: Task,
     val peer: Task?,
 ) {
-    /** Was [peer] nach seinem Abschluss abgehakt hat, gehört schon zur neuen Runde. */
-    fun laterCheck(subtaskId: String): Subtask? {
-        val since = peer?.doneAt ?: return null
-        return peer.subtasks.find { it.id == subtaskId && it.doneAt != null && it.doneAt > since }
-    }
+    /** Der Abschluss leert die Haken, was [peer] noch hat, gehört schon zur neuen Runde. */
+    fun laterCheck(subtaskId: String): Subtask? = peer?.subtasks?.find { it.id == subtaskId && it.doneAt != null }
 
-    fun isLater(entry: MissedRounds): Boolean = peer?.doneAt?.let { entry.at > it } ?: false
+    /** Bei demselben Zeitpunkt ist es derselbe Abschluss, etwa schon zusammengeführt. Dann zählt alles. */
+    fun isLater(entry: MissedRounds): Boolean {
+        val since = peer?.doneAt ?: return false
+        return since == closer.doneAt || entry.at > since
+    }
 
     /** Ob [closer] diese Runden nach seinem Abschluss selbst festgehalten hat. */
     fun closerHasLater(subtaskId: String?): Boolean =
@@ -170,9 +178,17 @@ private fun Task.completingRound(
     val at = both.flatMap { it.checksSince(base) }.maxOrNull() ?: updatedAt
     val today = at.atZone(zone).toLocalDate()
     val due = base.subtasks.filter { base.stateOf(it, today, zone) == SubtaskState.DUE }
-    if (!isOpen || both.any { !it.hasChecked(due) } || !isRoundDone(today, zone)) return this
+    // Jede Seite muss einen eigenen Haken beitragen, ein schon übernommener zählt nicht doppelt.
+    val (mine, theirs) = both.map { it.checkedOf(due) }
+    if (!isOpen || (mine - theirs).isEmpty() || (theirs - mine).isEmpty() || !isRoundDone(today, zone)) return this
     // Kein Stand für "Rückgängig", beide Seiten haben die Aufgabe geändert.
-    return complete(at, zone).copy(updatedAt = updatedAt, undo = null)
+    return complete(at, zone).copy(updatedAt = updatedAt, undo = null).keepingClearedChecks(subtasks)
+}
+
+/** Wie in [inRoundOf], sonst ginge eine gerettete Bearbeitung beim nächsten Mal verloren. */
+private fun Task.keepingClearedChecks(before: List<Subtask>): Task {
+    val checked = before.filter { it.rhythm == null }.associate { it.id to it.doneAt }
+    return copy(subtasks = subtasks.map { it.copy(previousDoneAt = checked[it.id] ?: it.previousDoneAt) })
 }
 
 private fun Task.checksSince(base: Task): List<Instant> {
@@ -184,11 +200,13 @@ private fun Task.checksSince(base: Task): List<Instant> {
  * Einmalige verschwinden beim Abhaken. Nur dann steht er noch im gemerkten Stand,
  * Entfernen im Editor verwirft den.
  */
-private fun Task.hasChecked(due: List<Subtask>): Boolean =
-    due.any { before ->
-        val now = subtasks.find { it.id == before.id }
-        now?.isCheckedSince(before) ?: (before.once && remembers(before.id))
-    }
+private fun Task.checkedOf(due: List<Subtask>): Set<String> =
+    due
+        .filter { before ->
+            val now = subtasks.find { it.id == before.id }
+            now?.isCheckedSince(before) ?: (before.once && remembers(before.id))
+        }.map { it.id }
+        .toSet()
 
 private fun Task.remembers(subtaskId: String): Boolean =
     generateSequence(undo) { it.undo }.any { state -> state.subtasks.any { it.id == subtaskId } }
