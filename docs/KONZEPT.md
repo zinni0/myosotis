@@ -96,7 +96,9 @@ werden vereinigt, ohne Entferntes zurückzuholen.
 
 Eine Erledigung gewinnt auch gegen neuere Änderungen am Terminstand. Ihre Seite
 bestimmt Termin, Haken der Unterpunkte ohne eigenen Rhythmus und ausgefallene
-Runden. Haken beider Seiten, nach denen nichts mehr dran ist, schließen die Runde.
+Runden. Haben beide erledigt, zählt die weiter fortgeschrittene Runde; bei
+derselben Runde bleibt auch, was danach für die neue abgehakt wurde. Bringen beide
+Seiten eigene Haken mit und ist danach nichts mehr dran, ist die Runde erledigt.
 
 Bearbeiten, auch das Zurücknehmen eines Hakens, gewinnt gegen das Entfernen
 eines Unterpunkts und gegen das Löschen. Gelöschte Aufgaben bleiben als
