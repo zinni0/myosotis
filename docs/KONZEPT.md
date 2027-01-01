@@ -36,6 +36,13 @@ Die App nutzt die GitHub-API mit einem Fine-grained Token, das nur
 `myosotis-daten` lesen und schreiben darf. Es wird auf dem Handy verschlüsselt
 gespeichert und kommt nie in ein Repo.
 
+Die `tasks.json` liegt nur Ende-zu-Ende verschlüsselt im Daten-Repo (AES-256-GCM,
+Schlüssel aus einem Passwort).
+
+- Ist das Passwort verloren und gibt es keine lokale Kopie, sind die Daten
+  verloren.
+- Was ein KI-Werkzeug am PC entschlüsselt liest, geht an dessen Anbieter.
+
 Grenze: Änderungen vom PC kommen nicht sofort an, sondern beim nächsten
 Abgleich (App-Start und regelmäßig im Hintergrund).
 
