@@ -4,6 +4,7 @@ import io.github.zinni0.myosotis.core.PostponedField
 import io.github.zinni0.myosotis.core.Repeat
 import io.github.zinni0.myosotis.core.RepeatBasis
 import io.github.zinni0.myosotis.core.RepeatUnit
+import io.github.zinni0.myosotis.core.Subtask
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import java.time.DayOfWeek
@@ -65,6 +66,34 @@ class TaskDraftTest {
         assertEquals(setOf(DayOfWeek.MONDAY), edited.days)
         assertEquals(NOW, edited.updatedAt)
         assertEquals(setOf(DayOfWeek.MONDAY), edited.toDraft().days)
+    }
+
+    @Test
+    fun `subtasks keep their check until the kind changes`() {
+        val checked = Subtask(id = "s", title = "Kakteen", doneAt = NOW)
+        val task = task().copy(subtasks = listOf(checked))
+        val draft = task.toDraft()
+
+        assertEquals(task, task.edit(draft, NOW))
+
+        val changed = draft.copy(subtasks = listOf(draft.subtasks[0].copy(kind = SubtaskKind.ONCE)))
+        assertEquals(
+            null,
+            task
+                .edit(changed, NOW)
+                .subtasks
+                .single()
+                .doneAt,
+        )
+    }
+
+    @Test
+    fun `subtasks without title are dropped, bad intervals are reported`() {
+        val draft = valid.copy(subtasks = listOf(SubtaskDraft(title = " ")))
+        assertEquals(emptyList<Subtask>(), draft.createTask(NOW).subtasks)
+
+        val bad = SubtaskDraft(title = "a", kind = SubtaskKind.OWN_RHYTHM, interval = "0")
+        assertEquals(setOf(DraftError.SUBTASK_INTERVAL_INVALID), valid.copy(subtasks = listOf(bad)).errors())
     }
 
     @Test

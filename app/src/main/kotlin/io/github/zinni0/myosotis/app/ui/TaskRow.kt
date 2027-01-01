@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,12 +40,17 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import io.github.zinni0.myosotis.app.MetaPart
 import io.github.zinni0.myosotis.app.R
 import io.github.zinni0.myosotis.app.UiState
-import io.github.zinni0.myosotis.app.format.formatDate
 import io.github.zinni0.myosotis.app.format.formatDue
+import io.github.zinni0.myosotis.app.format.formatShortDate
+import io.github.zinni0.myosotis.app.metaParts
 import io.github.zinni0.myosotis.core.Priority
 import io.github.zinni0.myosotis.core.Task
+import io.github.zinni0.myosotis.core.canReopen
+import io.github.zinni0.myosotis.core.canUndoSkip
+import java.time.LocalDate
 
 /** Kompakte Zeile: Haken, Titel, eine Meta-Zeile, Stufe. [checked] zeigt eine erledigte Runde. */
 @Composable
@@ -54,36 +60,60 @@ fun TaskRow(
     checked: Boolean,
     actions: ListActions,
 ) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
     Card(
         onClick = { actions.edit(task.id) },
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
     ) {
         Row(Modifier.padding(vertical = 4.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            CheckCircle(task.title, checked) { actions.done(task.id) }
+            CheckCircle(task.title, checked, enabled = !checked || task.canReopen) {
+                if (checked) actions.reopen(task) else actions.done(task.id)
+            }
             Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
                 Title(task.title, checked)
                 MetaLine(task, state, checked)
             }
-            if (!checked) LevelDots(task.priority)
-            if (!checked && state.canSkip(task)) SkipMenu(task.title) { actions.skip(task.id) }
+            if (!checked) {
+                LevelDots(task.priority)
+                RowMenu(task.title, menuEntries(task, state, actions) { expanded = true })
+            }
         }
+        if (!checked) SubtaskList(task, state, expanded, { expanded = it }, actions)
     }
 }
 
-/** Erledigtes lässt sich nicht wieder öffnen. */
+@Composable
+private fun menuEntries(
+    task: Task,
+    state: UiState,
+    actions: ListActions,
+    onAddSubtask: () -> Unit,
+): List<Pair<String, () -> Unit>> {
+    val skip = stringResource(R.string.not_today)
+    val undoSkip = stringResource(R.string.undo_skip)
+    val add = stringResource(R.string.add_subtask)
+    return listOfNotNull(
+        if (state.canSkip(task)) skip to { actions.skip(task.id) } else null,
+        if (task.canUndoSkip) undoSkip to { actions.undoSkip(task) } else null,
+        add to onAddSubtask,
+    )
+}
+
+/** Erneutes Antippen öffnet Erledigtes wieder. */
 @Composable
 private fun CheckCircle(
     title: String,
     checked: Boolean,
+    enabled: Boolean,
     onCheck: () -> Unit,
 ) {
-    val label = stringResource(if (checked) R.string.checked_task else R.string.check_task, title)
+    val label = stringResource(if (checked) R.string.reopen_task else R.string.check_task, title)
     val accent = MaterialTheme.colorScheme.primary
     Box(
         Modifier
             .size(48.dp)
-            .toggleable(value = checked, enabled = !checked, role = Role.Checkbox) { onCheck() }
+            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox) { onCheck() }
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
@@ -122,39 +152,39 @@ private fun MetaLine(
 ) {
     val text = if (checked) AnnotatedString(stringResource(R.string.done_section)) else openMeta(task, state)
     if (text.isEmpty()) return
-    Text(
-        text,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** Überfälliges zuerst und mit Wort, damit es nicht abgeschnitten wird und nicht nur an der Farbe hängt. */
+/** Überfälliges zuerst und mit Wort, damit es nicht nur an der Farbe hängt. */
 @Composable
 private fun openMeta(
     task: Task,
     state: UiState,
 ): AnnotatedString {
-    val days = state.daysOpen(task)
-    val postponed = state.postponements(task)
-    val parts =
-        listOfNotNull(
-            state.startsOn(task)?.let { stringResource(R.string.starts_on, formatDate(it)) },
-            task.deadline?.let { stringResource(R.string.until, formatDue(it)) },
-            if (days > 0) pluralStringResource(R.plurals.open_since, days, days) else null,
-            if (task.repeat != null) stringResource(R.string.repeats) else null,
-            if (postponed > 0) stringResource(R.string.postponed_short, postponed) else null,
-        ).joinToString(" · ")
-    val overdue = if (state.isOverdue(task)) stringResource(R.string.overdue) else null
     val overdueStyle = SpanStyle(color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold)
+    val texts = state.metaParts(task).map { it to metaText(it, state.today) }
     return buildAnnotatedString {
-        if (overdue != null) withStyle(overdueStyle) { append(overdue) }
-        if (overdue != null && parts.isNotEmpty()) append(" · ")
-        append(parts)
+        texts.forEachIndexed { index, (part, text) ->
+            if (index > 0) append(" · ")
+            if (part == MetaPart.Overdue) withStyle(overdueStyle) { append(text) } else append(text)
+        }
     }
 }
+
+@Composable
+private fun metaText(
+    part: MetaPart,
+    today: LocalDate,
+): String =
+    when (part) {
+        MetaPart.Overdue -> stringResource(R.string.overdue)
+        is MetaPart.StartsOn -> stringResource(R.string.starts_on, formatShortDate(part.date, today))
+        is MetaPart.Until -> stringResource(R.string.until, formatDue(part.deadline, today))
+        is MetaPart.Missed -> stringResource(R.string.missed_rounds, part.rounds)
+        is MetaPart.OpenSince -> pluralStringResource(R.plurals.open_since, part.days, part.days)
+        MetaPart.Repeats -> stringResource(R.string.repeats)
+        is MetaPart.Postponed -> stringResource(R.string.postponed_short, part.count)
+    }
 
 /** Die Stufe als fünf Punkte, die Zahl der gefüllten sagt sie auch ohne Farbe. */
 @Composable
@@ -178,9 +208,9 @@ private fun LevelDots(priority: Priority) {
 }
 
 @Composable
-private fun SkipMenu(
+private fun RowMenu(
     title: String,
-    onSkip: () -> Unit,
+    entries: List<Pair<String, () -> Unit>>,
 ) {
     var open by remember { mutableStateOf(false) }
     val label = stringResource(R.string.more_actions, title)
@@ -192,13 +222,15 @@ private fun SkipMenu(
             Text("⋮", style = MaterialTheme.typography.titleLarge)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.not_today)) },
-                onClick = {
-                    open = false
-                    onSkip()
-                },
-            )
+            entries.forEach { (text, action) ->
+                DropdownMenuItem(
+                    text = { Text(text) },
+                    onClick = {
+                        open = false
+                        action()
+                    },
+                )
+            }
         }
     }
 }

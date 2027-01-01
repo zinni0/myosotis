@@ -2,6 +2,7 @@ package io.github.zinni0.myosotis.app.ui
 
 import io.github.zinni0.myosotis.app.DraftError
 import io.github.zinni0.myosotis.app.R
+import io.github.zinni0.myosotis.app.SubtaskKind
 import io.github.zinni0.myosotis.core.Priority
 import io.github.zinni0.myosotis.core.RepeatBasis
 import io.github.zinni0.myosotis.core.RepeatUnit
@@ -35,4 +36,12 @@ fun DraftError.label(): Int =
         DraftError.DEADLINE_BEFORE_REMIND_FROM -> R.string.error_deadline_before_remind_from
         DraftError.INTERVAL_INVALID -> R.string.error_interval_invalid
         DraftError.DAYS_MISSING -> R.string.error_days_missing
+        DraftError.SUBTASK_INTERVAL_INVALID -> R.string.error_interval_invalid
+    }
+
+fun SubtaskKind.label(): Int =
+    when (this) {
+        SubtaskKind.WITH_TASK -> R.string.kind_with_task
+        SubtaskKind.OWN_RHYTHM -> R.string.kind_own_rhythm
+        SubtaskKind.ONCE -> R.string.kind_once
     }

@@ -15,7 +15,17 @@ fun Task.complete(
 ): Task {
     if (isDone || deletedAt != null) return this
     val completed = copy(doneAt = at, updatedAt = at, notBefore = null)
-    return if (repeat == null) completed else completed.advance(repeat, at.atZone(zone).toLocalDate())
+    val today = at.atZone(zone).toLocalDate()
+    val result =
+        if (repeat == null) {
+            completed
+        } else {
+            completed
+                .copy(subtasks = closeRound(today, zone))
+                .recordMissed(at, missedRounds(today))
+                .advance(repeat, today)
+        }
+    return result.remembering(this)
 }
 
 /** Maßgeblich ist die `deadline`, ohne sie `remindFrom`. */
@@ -72,7 +82,7 @@ private fun Repeat.anchorDay(current: LocalDate): Int? {
     return if (shortened) maxOf(current.dayOfMonth, monthDay ?: 0) else current.dayOfMonth
 }
 
-private val RepeatUnit.chronoUnit: ChronoUnit
+internal val RepeatUnit.chronoUnit: ChronoUnit
     get() =
         when (this) {
             RepeatUnit.DAYS -> ChronoUnit.DAYS

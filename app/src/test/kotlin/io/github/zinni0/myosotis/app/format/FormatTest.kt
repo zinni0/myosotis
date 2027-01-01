@@ -17,6 +17,14 @@ class FormatTest {
     }
 
     @Test
+    fun `the current year is left out`() {
+        val today = due("2026-03-01").date
+
+        assertEquals("5. März, 08:30", formatDue(due("2026-03-05", "08:30"), today))
+        assertEquals("5. März 2027", formatDue(due("2027-03-05"), today))
+    }
+
+    @Test
     fun `picker millis keep the day`() {
         listOf("1970-01-01", "2026-03-29", "9999-12-31").map { due(it).date }.forEach {
             assertEquals(it, pickerDate(it.toPickerMillis()))

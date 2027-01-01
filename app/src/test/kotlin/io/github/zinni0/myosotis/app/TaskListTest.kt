@@ -73,6 +73,6 @@ class TaskListTest {
     fun `saving without id adds a task`() {
         val tasks = listOf(task()).save(null, task().toDraft().copy(title = "neu"), NOW)
 
-        assertEquals(listOf("Blumen gießen", "neu"), tasks.map { it.title })
+        assertEquals(listOf("Pflanzen gießen", "neu"), tasks.map { it.title })
     }
 }

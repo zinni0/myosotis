@@ -19,6 +19,13 @@ fun MyosotisScreen(
                 edit = model::edit,
                 done = model::complete,
                 skip = model::skipToday,
+                reopen = model::reopen,
+                undoSkip = model::undoSkip,
+                undo = model::undo,
+                undoShown = model::dismissUndo,
+                checkSubtask = model::checkSubtask,
+                uncheckSubtask = model::uncheckSubtask,
+                addSubtask = model::addSubtask,
                 weeks = model::selectWeeks,
                 digestTimes = model::selectDigestTimes,
             )

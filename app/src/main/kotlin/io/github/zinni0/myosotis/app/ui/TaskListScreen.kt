@@ -3,22 +3,34 @@ package io.github.zinni0.myosotis.app.ui
 import android.content.res.Configuration
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -34,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import io.github.zinni0.myosotis.app.Problem
 import io.github.zinni0.myosotis.app.R
 import io.github.zinni0.myosotis.app.UiState
+import io.github.zinni0.myosotis.app.UndoKind
+import io.github.zinni0.myosotis.app.UndoOffer
 import io.github.zinni0.myosotis.core.DigestTimes
 import io.github.zinni0.myosotis.core.Task
 
@@ -42,12 +56,18 @@ class ListActions(
     val edit: (String) -> Unit = {},
     val done: (String) -> Unit = {},
     val skip: (String) -> Unit = {},
+    val reopen: (Task) -> Unit = {},
+    val undoSkip: (Task) -> Unit = {},
+    val undo: (UndoOffer) -> Unit = {},
+    val undoShown: (UndoOffer) -> Unit = {},
+    val checkSubtask: (String, String) -> Unit = { _, _ -> },
+    val uncheckSubtask: (String, String) -> Unit = { _, _ -> },
+    val addSubtask: (String, String) -> Unit = { _, _ -> },
     val weeks: (Int) -> Unit = {},
     val digestTimes: (DigestTimes) -> Unit = {},
 )
 
-/** Unten Platz, damit der Knopf die letzte Zeile nicht verdeckt. */
-private val LIST_PADDING = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 88.dp)
+private val LIST_PADDING = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 8.dp)
 
 @Composable
 fun TaskListScreen(
@@ -56,16 +76,51 @@ fun TaskListScreen(
     hints: @Composable () -> Unit = {},
 ) {
     var settings by rememberSaveable { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
+    UndoSnackbar(state.undoOffer, snackbar, actions)
     Scaffold(
-        floatingActionButton = {
-            if (state.problem != Problem.UNREADABLE) {
-                ExtendedFloatingActionButton(onClick = actions.add) { Text(stringResource(R.string.add_task)) }
-            }
-        },
+        snackbarHost = { SnackbarHost(snackbar) },
+        // Auch Kameraausschnitte freihalten, nicht nur die Leisten.
+        contentWindowInsets = WindowInsets.safeDrawing,
+        // Als eigene Leiste unter der Liste verdeckt der Knopf keine Zeile.
+        bottomBar = { if (state.problem != Problem.UNREADABLE) AddBar(actions.add) },
     ) { padding ->
-        TodayContent(state, actions, hints, { settings = true }, Modifier.padding(padding))
+        // Die Liste endet über der Tastatur, sonst läge das Eingabefeld darunter.
+        val modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding()
+        TodayContent(state, actions, hints, { settings = true }, modifier)
     }
     if (settings) SettingsDialog(state, actions) { settings = false }
+}
+
+@Composable
+private fun AddBar(onAdd: () -> Unit) {
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        ExtendedFloatingActionButton(onClick = onAdd, modifier = Modifier.align(Alignment.CenterEnd)) {
+            Text(stringResource(R.string.add_task))
+        }
+    }
+}
+
+@Composable
+private fun UndoSnackbar(
+    offer: UndoOffer?,
+    host: SnackbarHostState,
+    actions: ListActions,
+) {
+    if (offer == null) return
+    val text =
+        when (offer.kind) {
+            UndoKind.DONE -> R.string.undo_done
+            UndoKind.SKIPPED -> R.string.undo_skipped
+            UndoKind.CHECKED -> R.string.undo_checked
+        }
+    val message = stringResource(text, offer.title)
+    val label = stringResource(R.string.undo)
+    LaunchedEffect(offer) {
+        val result = host.showSnackbar(message, label, duration = SnackbarDuration.Long)
+        if (result == SnackbarResult.ActionPerformed) actions.undo(offer)
+        actions.undoShown(offer)
+    }
 }
 
 @Composable

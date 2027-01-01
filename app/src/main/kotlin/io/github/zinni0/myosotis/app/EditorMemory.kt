@@ -19,6 +19,7 @@ fun Editor.toSaved(): HashMap<String, String> {
     val values =
         listOf(
             "id" to id,
+            "subtasks" to draft.subtasks.size.toString(),
             "showErrors" to showErrors.toString(),
             "title" to draft.title,
             "notes" to draft.notes,
@@ -32,8 +33,29 @@ fun Editor.toSaved(): HashMap<String, String> {
             "unit" to draft.repeat?.unit?.name,
             "basis" to draft.repeat?.basis?.name,
         )
-    return HashMap(values.mapNotNull { (key, value) -> value?.let { key to it } }.toMap())
+    val all = values + draft.subtasks.flatMapIndexed { index, subtask -> subtask.toSaved("sub$index.") }
+    return HashMap(all.mapNotNull { (key, value) -> value?.let { key to it } }.toMap())
 }
+
+private fun SubtaskDraft.toSaved(prefix: String): List<Pair<String, String?>> =
+    listOf(
+        "${prefix}id" to id,
+        "${prefix}title" to title,
+        "${prefix}kind" to kind.name,
+        "${prefix}interval" to interval,
+        "${prefix}unit" to unit.name,
+        "${prefix}early" to early.toString(),
+    )
+
+private fun Map<String, String>.subtask(prefix: String) =
+    SubtaskDraft(
+        id = getValue("${prefix}id"),
+        title = getValue("${prefix}title"),
+        kind = SubtaskKind.valueOf(getValue("${prefix}kind")),
+        interval = getValue("${prefix}interval"),
+        unit = RepeatUnit.valueOf(getValue("${prefix}unit")),
+        early = getValue("${prefix}early").toBoolean(),
+    )
 
 /** Gegenstück zu [toSaved], `null` bei allem, was nicht von dort stammt. */
 fun restoreEditor(saved: Any?): Editor? {
@@ -60,6 +82,7 @@ private fun parseEditor(saved: Map<String, String>): Editor {
             days = saved.days(),
             deadline = saved.due("deadline"),
             repeat = saved.repeat(),
+            subtasks = List(saved.getValue("subtasks").toInt()) { saved.subtask("sub$it.") },
         )
     return Editor(saved["id"], draft, saved.getValue("showErrors").toBoolean())
 }

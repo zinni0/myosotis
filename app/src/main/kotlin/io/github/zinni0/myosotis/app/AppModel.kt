@@ -2,14 +2,20 @@ package io.github.zinni0.myosotis.app
 
 import io.github.zinni0.myosotis.app.reminders.ReminderScheduling
 import io.github.zinni0.myosotis.core.DigestTimes
+import io.github.zinni0.myosotis.core.Subtask
+import io.github.zinni0.myosotis.core.SubtaskState
 import io.github.zinni0.myosotis.core.Task
+import io.github.zinni0.myosotis.core.canCheck
 import io.github.zinni0.myosotis.core.daysOpen
+import io.github.zinni0.myosotis.core.dueAgain
 import io.github.zinni0.myosotis.core.firstPossibleDayFrom
 import io.github.zinni0.myosotis.core.isOpen
 import io.github.zinni0.myosotis.core.isOverdue
 import io.github.zinni0.myosotis.core.isPossibleOn
+import io.github.zinni0.myosotis.core.missedRounds
 import io.github.zinni0.myosotis.core.postponementCount
 import io.github.zinni0.myosotis.core.startDate
+import io.github.zinni0.myosotis.core.stateOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,6 +27,25 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 
 enum class Problem { UNREADABLE, SAVE_FAILED, DIGEST_TIMES }
+
+enum class UndoKind { DONE, SKIPPED, CHECKED }
+
+/** Ein Unterpunkt, wie er in der Liste steht. [again] ist sein nächster Termin, falls er noch nicht dran ist. */
+data class SubtaskLine(
+    val subtask: Subtask,
+    val state: SubtaskState,
+    val canCheck: Boolean,
+    val again: LocalDate?,
+    val missed: Int = 0,
+)
+
+/** Angebot, die eben ausgeführte Aktion zurückzunehmen. */
+data class UndoOffer(
+    val taskId: String,
+    val title: String,
+    val updatedAt: Instant,
+    val kind: UndoKind,
+)
 
 /** [id] ist `null` bei einer neuen Aufgabe. */
 data class Editor(
@@ -50,6 +75,7 @@ data class UiState(
     val today: LocalDate = LocalDate.MIN,
     val time: LocalTime = LocalTime.MIN,
     val zone: ZoneId = ZoneOffset.UTC,
+    val undoOffer: UndoOffer? = null,
 ) {
     val todayList: TodayList get() = todayList(tasks, today.atTime(time), zone)
 
@@ -66,6 +92,15 @@ data class UiState(
 
     /** Erledigtes liegt nicht mehr. */
     fun daysOpen(task: Task): Int = if (task.isOpen) task.daysOpen(today) else 0
+
+    fun subtaskLines(task: Task): List<SubtaskLine> =
+        task.subtasks.map {
+            val state = task.stateOf(it, today, zone)
+            val again = it.dueAgain(zone).takeIf { _ -> state == SubtaskState.AHEAD }
+            SubtaskLine(it, state, task.canCheck(it, today, zone), again, task.missedRounds(it, today, zone))
+        }
+
+    fun missedRounds(task: Task): Int = task.missedRounds(today)
 
     fun postponements(task: Task): Int = task.postponementCount(weeks, now)
 }
@@ -133,14 +168,90 @@ class AppModel(
         if (write(id) { it.delete(id, now()) }) close()
     }
 
-    fun complete(id: String) {
-        write(id) { it.complete(id, now(), zone()) }
-    }
+    fun complete(id: String) = offeringUndo(id, UndoKind.DONE) { it.complete(id, now(), zone()) }
 
     fun skipToday(id: String) {
         // Nicht der angezeigte Tag, die App kann über Mitternacht offen gewesen sein.
         val at = now()
-        write(id) { it.skipToday(id, at, at.atZone(zone()).toLocalDate()) }
+        offeringUndo(id, UndoKind.SKIPPED) { it.skipToday(id, at, at.atZone(zone()).toLocalDate()) }
+    }
+
+    fun checkSubtask(
+        id: String,
+        subtaskId: String,
+    ) {
+        val title =
+            state.value.tasks
+                .find { it.id == id }
+                ?.subtasks
+                ?.find { it.id == subtaskId }
+                ?.title ?: return
+        offeringUndo(id, UndoKind.CHECKED, title) { it.checkSubtask(id, subtaskId, now(), zone()) }
+    }
+
+    fun uncheckSubtask(
+        id: String,
+        subtaskId: String,
+    ) {
+        write(null) { it.uncheckSubtask(id, subtaskId, now()) }
+    }
+
+    fun addSubtask(
+        id: String,
+        title: String,
+    ) {
+        write(null) { it.addSubtask(id, title, now()) }
+    }
+
+    /** Aus der Meldung direkt nach der Aktion. */
+    fun undo(offer: UndoOffer) {
+        write(null) { it.undo(offer.taskId, offer.updatedAt, now()) }
+    }
+
+    /** Später, etwa über den Haken unter "Erledigt". */
+    fun reopen(task: Task) {
+        write(null) { it.reopen(task.id, task.doneAt, now()) }
+    }
+
+    fun undoSkip(task: Task) {
+        write(null) { it.undo(task.id, task.updatedAt, now()) }
+    }
+
+    fun dismissUndo(offer: UndoOffer) =
+        mutableState.update {
+            if (it.undoOffer ==
+                offer
+            ) {
+                it.copy(undoOffer = null)
+            } else {
+                it
+            }
+        }
+
+    private fun offeringUndo(
+        id: String,
+        kind: UndoKind,
+        subtaskTitle: String? = null,
+        change: (List<Task>) -> List<Task>,
+    ) {
+        val before = state.value.tasks.find { it.id == id }
+        // Ein einzelner Haken lässt die Erinnerung der Aufgabe bestehen.
+        if (!write(id.takeUnless { kind == UndoKind.CHECKED }, change)) return
+        val after = state.value.tasks.find { it.id == id } ?: return
+        if (after == before) return
+        // Hat der Haken die Runde erledigt, sagt die Meldung das.
+        val completed = kind == UndoKind.CHECKED && after.doneAt != before?.doneAt
+        if (completed) {
+            reminders.dismiss(id)
+            reminders.replan(now())
+        }
+        val offer =
+            if (completed || subtaskTitle == null) {
+                UndoOffer(id, after.title, after.updatedAt, if (completed) UndoKind.DONE else kind)
+            } else {
+                UndoOffer(id, subtaskTitle, after.updatedAt, kind)
+            }
+        mutableState.update { it.copy(undoOffer = offer) }
     }
 
     private fun open(editor: Editor?) {
