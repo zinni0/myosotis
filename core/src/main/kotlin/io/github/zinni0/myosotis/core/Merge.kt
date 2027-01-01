@@ -1,0 +1,229 @@
+package io.github.zinni0.myosotis.core
+
+import java.time.Instant
+import java.time.LocalDate
+
+/**
+ * Führt zwei Stände mit ihrem gemeinsamen Vorfahren [base] zusammen, zugeordnet über die id.
+ * Das Ergebnis hängt nicht davon ab, welcher Stand [local] ist, so kommen beide Geräte zum selben.
+ */
+fun merge(
+    base: List<Task>,
+    local: List<Task>,
+    remote: List<Task>,
+): List<Task> {
+    val before = base.associateBy { it.id }
+    val mine = local.associateBy { it.id }
+    val theirs = remote.associateBy { it.id }
+    val (first, second) =
+        listOf(local, remote).map { tasks -> tasks.map { it.id } }.sortedByDescending { it.toString() }
+    return mergeOrder(base.map { it.id }, first, second).mapNotNull {
+        mergeEntry(before[it], mine[it], theirs[it], { old, new -> old != new }, ::mergeTask)
+    }
+}
+
+/** Beide Stände samt Vorfahren, [preferred] gewinnt, wenn beide dasselbe geändert haben. */
+private class Sides<T>(
+    val base: T?,
+    val preferred: T,
+    val other: T,
+) {
+    fun <V> pick(field: (T) -> V): V {
+        val value = field(preferred)
+        return if (base != null && field(base) == value) field(other) else value
+    }
+}
+
+/** Wurde etwas nur auf einer Seite entfernt, bleibt es, wenn die andere es bearbeitet hat. */
+private fun <T : Any> mergeEntry(
+    base: T?,
+    first: T?,
+    second: T?,
+    edited: (T, T) -> Boolean,
+    both: (T?, T, T) -> T,
+): T? {
+    if (first != null && second != null) return both(base, first, second)
+    return (first ?: second)?.takeIf { base == null || edited(base, it) }
+}
+
+/** Die Reihenfolge der Seite, die umsortiert hat, sonst die von [preferred]. Neues der anderen folgt. */
+private fun mergeOrder(
+    base: List<String>,
+    preferred: List<String>,
+    other: List<String>,
+): List<String> = if (preferred == base) (other + preferred).distinct() else (preferred + other).distinct()
+
+private fun mergeTask(
+    base: Task?,
+    local: Task,
+    remote: Task,
+): Task =
+    when {
+        local == remote -> local
+        local == base -> remote
+        remote == base -> local
+        else -> combine(base, local, remote)
+    }
+
+/** Beide haben die Aufgabe geändert. Ein gemerkter Stand für "Rückgängig" passt dann nicht mehr. */
+private fun combine(
+    base: Task?,
+    local: Task,
+    remote: Task,
+): Task {
+    val newer = compareByDescending<Task> { it.updatedAt }.thenByDescending { it.toString() }
+    val (preferred, other) = listOf(local, remote).sortedWith(newer)
+    val sides = Sides(base, preferred, other)
+    return preferred
+        .copy(
+            title = sides.pick { it.title },
+            notes = sides.pick { it.notes },
+            priority = sides.pick { it.priority },
+            days = sides.pick { it.days },
+            postponements = mergePostponements(sides),
+            subtasks = mergeSubtasks(sides),
+            missed = mergeMissed(sides),
+            deletedAt = mergeDeletion(sides),
+            undo = null,
+        ).with(sides.pick { it.schedule() })
+}
+
+/** Der Terminstand gehört zusammen, sonst entstünden Mischzustände. */
+private data class Schedule(
+    val remindFrom: DueDate,
+    val deadline: DueDate?,
+    val repeat: Repeat?,
+    val notBefore: LocalDate?,
+    val doneAt: Instant?,
+)
+
+private fun Task.schedule() = Schedule(remindFrom, deadline, repeat, notBefore, doneAt)
+
+private fun Task.with(schedule: Schedule) =
+    copy(
+        remindFrom = schedule.remindFrom,
+        deadline = schedule.deadline,
+        repeat = schedule.repeat,
+        notBefore = schedule.notBefore,
+        doneAt = schedule.doneAt,
+    )
+
+/** Die Bearbeitung gewinnt gegen das Löschen. */
+private fun mergeDeletion(sides: Sides<Task>): Instant? {
+    val deletedAt = sides.pick { it.deletedAt } ?: return null
+    val base = sides.base?.content()
+    val editedAlive =
+        listOf(sides.preferred, sides.other).any { it.deletedAt == null && it.content() != base }
+    return deletedAt.takeUnless { editedAlive }
+}
+
+private fun Task.content() = copy(deletedAt = null, updatedAt = Instant.EPOCH, undo = null)
+
+/** Derselbe Aufschub auf beiden Geräten zählt einmal. */
+private fun mergePostponements(sides: Sides<Task>): List<Postponement> =
+    mergeHistory(sides, { it.postponements }, { it.at }) { own, theirs ->
+        val known = own.map { Triple(it.field, it.from, it.to) }.toSet()
+        theirs.filterNot { Triple(it.field, it.from, it.to) in known }
+    }
+
+/**
+ * Der erste neue Eintrag je Unterpunkt zählt auf beiden Seiten ab demselben Stand.
+ * Haben beide einen, sind es dieselben ausgefallenen Runden.
+ */
+private fun mergeMissed(sides: Sides<Task>): List<MissedRounds> =
+    mergeHistory(sides, { it.missed }, { it.at }) { own, theirs ->
+        val counted = own.map { it.subtaskId }.toSet()
+        val repeated = theirs.distinctBy { it.subtaskId }.filter { it.subtaskId in counted }
+        theirs - repeated.toSet()
+    }
+
+/** Vereinigung beider Verläufe. Was eine Seite entfernt hat, etwa durch "Rückgängig", bleibt weg. */
+private fun <T> mergeHistory(
+    sides: Sides<Task>,
+    history: (Task) -> List<T>,
+    at: (T) -> Instant,
+    withoutRepeated: (own: List<T>, theirs: List<T>) -> List<T>,
+): List<T> {
+    val base = sides.base?.let(history).orEmpty()
+    val preferred = history(sides.preferred)
+    val other = history(sides.other)
+    val kept = base.filter { it in preferred && it in other }
+    val added = preferred - base.toSet()
+    return (kept + added + withoutRepeated(added, other - base.toSet())).distinct().sortedBy(at)
+}
+
+private fun mergeSubtasks(sides: Sides<Task>): List<Subtask> {
+    val base =
+        sides.base
+            ?.subtasks
+            .orEmpty()
+            .associateBy { it.id }
+    val preferred = sides.preferred.subtasks.associateBy { it.id }
+    val other = sides.other.subtasks.associateBy { it.id }
+    return mergeOrder(base.keys.toList(), preferred.keys.toList(), other.keys.toList()).mapNotNull {
+        mergeEntry(base[it], preferred[it], other[it], ::isEdited, ::mergeSubtask)
+    }
+}
+
+/** Was beim Abschluss einer Runde von selbst passiert, ist keine Bearbeitung. */
+private fun isEdited(
+    base: Subtask,
+    subtask: Subtask,
+): Boolean =
+    subtask.title != base.title ||
+        subtask.rhythm != base.rhythm ||
+        subtask.once != base.once ||
+        subtask.early != base.early ||
+        subtask.isCheckedSince(base)
+
+private fun Subtask.isCheckedSince(base: Subtask?): Boolean {
+    val done = doneAt ?: return false
+    val before = base?.doneAt ?: return true
+    return done > before
+}
+
+private fun mergeSubtask(
+    base: Subtask?,
+    preferred: Subtask,
+    other: Subtask,
+): Subtask {
+    val sides = Sides(base, preferred, other)
+    val merged =
+        preferred.copy(
+            title = sides.pick { it.title },
+            rhythm = sides.pick { it.rhythm },
+            once = sides.pick { it.once },
+            early = sides.pick { it.early },
+            addedAt = sides.pick { it.addedAt },
+        )
+    return merged.with(mergeCheck(sides, merged.rhythm))
+}
+
+/** Bei eigenem Rhythmus überdauert ein Haken die Runde, er geht auch gegen einen neueren Abschluss nicht verloren. */
+private fun mergeCheck(
+    sides: Sides<Subtask>,
+    rhythm: Rhythm?,
+): Check {
+    val checked = listOf(sides.preferred, sides.other).filter { it.isCheckedSince(sides.base) }
+    return if (rhythm != null && checked.size == 1) checked.single().check() else sides.pick { it.check() }
+}
+
+/** Die Felder rund um den Haken gehören zusammen. */
+private data class Check(
+    val doneAt: Instant?,
+    val previousDoneAt: Instant?,
+    val carried: Boolean,
+    val missed: Int,
+    val dueSince: LocalDate?,
+)
+
+private fun Subtask.check() = Check(doneAt, previousDoneAt, carried, missed, dueSince)
+
+private fun Subtask.with(check: Check) =
+    copy(
+        doneAt = check.doneAt,
+        previousDoneAt = check.previousDoneAt,
+        carried = check.carried,
+        missed = check.missed,
+        dueSince = check.dueSince,
+    )

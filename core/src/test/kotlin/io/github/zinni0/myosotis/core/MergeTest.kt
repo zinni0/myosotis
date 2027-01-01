@@ -1,0 +1,191 @@
+package io.github.zinni0.myosotis.core
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
+import java.time.Instant
+import java.time.ZoneOffset
+
+class MergeTest {
+    private val zone = ZoneOffset.UTC
+    private val early = Instant.parse("2027-01-04T10:00:00Z")
+    private val late = early.plusSeconds(60)
+    private val leaves = Subtask(id = "leaves", title = "Blätter")
+    private val cactus = Subtask(id = "cactus", title = "Kakteen", rhythm = Rhythm(2, RepeatUnit.WEEKS))
+    private val weekly =
+        task(due("2026-12-14"), repeat = Repeat(1, RepeatUnit.WEEKS, RepeatBasis.SCHEDULED))
+            .copy(subtasks = listOf(leaves, cactus))
+
+    /** Beide Richtungen müssen dasselbe ergeben, und das muss sich speichern lassen. */
+    private fun merged(
+        base: Task,
+        local: Task,
+        remote: Task,
+    ): Task {
+        val result = merge(listOf(base), listOf(local), listOf(remote))
+        assertEquals(result, merge(listOf(base), listOf(remote), listOf(local)))
+        assertEquals(result, TaskJson.decode(TaskJson.encode(result)))
+        return result.single()
+    }
+
+    private fun Task.titled(
+        title: String,
+        at: Instant,
+    ) = copy(title = title, updatedAt = at)
+
+    private fun Task.deleted(at: Instant) = copy(deletedAt = at, updatedAt = at)
+
+    private fun Task.renameSubtask(
+        id: String,
+        title: String,
+        at: Instant,
+    ) = copy(subtasks = subtasks.map { if (it.id == id) it.copy(title = title) else it }, updatedAt = at)
+
+    private fun Task.without(
+        id: String,
+        at: Instant,
+    ) = copy(subtasks = subtasks.filter { it.id != id }, updatedAt = at)
+
+    @Test
+    fun `changes of different fields are both kept`() {
+        val result = merged(weekly, weekly.titled("Balkon", early), weekly.copy(notes = "abends", updatedAt = late))
+
+        assertEquals("Balkon", result.title)
+        assertEquals("abends", result.notes)
+        assertEquals(late, result.updatedAt)
+    }
+
+    @Test
+    fun `for the same field the newer one wins`() {
+        assertEquals("Neu", merged(weekly, weekly.titled("Alt", early), weekly.titled("Neu", late)).title)
+        merged(weekly, weekly.titled("A", late), weekly.titled("B", late))
+    }
+
+    @Test
+    fun `an unchanged side yields the other one, including its undo`() {
+        val done = weekly.complete(early, zone)
+
+        assertEquals(done, merged(weekly, weekly, done))
+        assertEquals(done, merged(weekly, done, done))
+    }
+
+    @Test
+    fun `a remembered state is dropped when both changed the task`() {
+        val result = merged(weekly, weekly.complete(early, zone), weekly.titled("Balkon", late))
+
+        assertEquals(due("2027-01-11"), result.remindFrom)
+        assertEquals("Balkon", result.title)
+        assertNull(result.undo)
+    }
+
+    @Test
+    fun `the schedule is taken as a whole`() {
+        val moved = weekly.reschedule(late, remindFrom = due("2027-02-01"))
+
+        val result = merged(weekly, weekly.complete(early, zone), moved)
+
+        assertEquals(due("2027-02-01"), result.remindFrom)
+        assertNull(result.doneAt)
+    }
+
+    @Test
+    fun `completing the same round twice records its missed rounds once`() {
+        val first = weekly.complete(early, zone)
+        val second = weekly.complete(late, zone)
+
+        val result = merged(weekly, first, second)
+
+        assertEquals(second.missed, result.missed)
+        assertEquals(second.remindFrom, result.remindFrom)
+        assertEquals(late, result.doneAt)
+    }
+
+    @Test
+    fun `the same postponement on both sides counts once`() {
+        val today = early.atZone(zone).toLocalDate()
+
+        val result = merged(weekly, weekly.skipToday(early, today), weekly.skipToday(late, today))
+
+        assertEquals(1, result.postponements.size)
+    }
+
+    @Test
+    fun `different postponements are all kept, in order`() {
+        val first = weekly.reschedule(early, remindFrom = due("2027-01-05"))
+        val second = weekly.reschedule(late, remindFrom = due("2027-01-06"))
+
+        assertEquals(listOf(early, late), merged(weekly, second, first).postponements.map { it.at })
+    }
+
+    @Test
+    fun `history removed by undo does not come back`() {
+        val done = weekly.complete(early, zone)
+        val undone = done.undoLast(late)
+
+        val result = merged(done, undone, done.titled("Balkon", late.plusSeconds(1)))
+
+        assertEquals(emptyList<MissedRounds>(), result.missed)
+        assertEquals(weekly.remindFrom, result.remindFrom)
+    }
+
+    @Test
+    fun `checking a subtask and renaming it are both kept`() {
+        val checked = weekly.checkSubtask("leaves", early, zone)
+
+        val result = merged(weekly, checked, weekly.renameSubtask("leaves", "Laub", late))
+
+        assertEquals("Laub", result.subtasks.first().title)
+        assertEquals(early, result.subtasks.first().doneAt)
+    }
+
+    @Test
+    fun `a check with its own rhythm survives a newer completion`() {
+        val checked = weekly.checkSubtask("cactus", early, zone)
+
+        val result = merged(weekly, checked, weekly.complete(late, zone))
+
+        assertEquals(early, result.subtasks[1].doneAt)
+    }
+
+    @Test
+    fun `subtasks added on both sides are kept, newer side first`() {
+        val local = weekly.addSubtask("Dünger", early)
+        val remote = weekly.addSubtask("Erde", late)
+
+        val result = merged(weekly, local, remote)
+
+        assertEquals(listOf("Blätter", "Kakteen", "Erde", "Dünger"), result.subtasks.map { it.title })
+    }
+
+    @Test
+    fun `an edited subtask survives its removal, an untouched one does not`() {
+        val removed = weekly.without("leaves", late)
+
+        val edited = merged(weekly, removed, weekly.renameSubtask("leaves", "Laub", early))
+        val untouched = merged(weekly, removed, weekly.titled("Balkon", early))
+        val closed = merged(weekly, removed, weekly.complete(early, zone))
+
+        assertEquals(listOf("Kakteen", "Laub"), edited.subtasks.map { it.title }.sorted())
+        assertEquals(listOf("cactus"), untouched.subtasks.map { it.id })
+        assertEquals(listOf("cactus"), closed.subtasks.map { it.id })
+    }
+
+    @Test
+    fun `editing wins against deleting`() {
+        assertNull(merged(weekly, weekly.deleted(late), weekly.titled("Balkon", early)).deletedAt)
+        assertEquals(late, merged(weekly, weekly.deleted(late), weekly).deletedAt)
+        assertEquals(late, merged(weekly, weekly.deleted(early), weekly.deleted(late)).deletedAt)
+    }
+
+    @Test
+    fun `new tasks of both sides are kept`() {
+        val own = weekly.copy(id = "2")
+        val theirs = weekly.copy(id = "3")
+
+        val result = merge(listOf(weekly), listOf(weekly, own), listOf(weekly, theirs))
+
+        assertEquals(result, merge(listOf(weekly), listOf(weekly, theirs), listOf(weekly, own)))
+        assertEquals(setOf("1", "2", "3"), result.map { it.id }.toSet())
+        assertEquals(listOf(weekly, theirs), merge(listOf(weekly), listOf(weekly), listOf(weekly, theirs)))
+    }
+}
