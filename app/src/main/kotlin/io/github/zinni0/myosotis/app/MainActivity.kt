@@ -10,6 +10,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import io.github.zinni0.myosotis.core.AppInfo
 
 class MainActivity : ComponentActivity() {
@@ -17,11 +18,22 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MaterialTheme {
-                StartScreen()
-            }
+            MyosotisApp()
         }
     }
+}
+
+@Composable
+private fun MyosotisApp() {
+    MaterialTheme {
+        StartScreen()
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun MyosotisAppPreview() {
+    MyosotisApp()
 }
 
 @Composable
