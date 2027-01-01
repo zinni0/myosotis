@@ -3,6 +3,7 @@ package io.github.zinni0.myosotis.core
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -187,5 +188,24 @@ class MergeTest {
         assertEquals(result, merge(listOf(weekly), listOf(weekly, theirs), listOf(weekly, own)))
         assertEquals(setOf("1", "2", "3"), result.map { it.id }.toSet())
         assertEquals(listOf(weekly, theirs), merge(listOf(weekly), listOf(weekly), listOf(weekly, theirs)))
+    }
+
+    @Test
+    fun `an empty or shortened file deletes nothing`() {
+        val second = weekly.copy(id = "2")
+        val both = listOf(weekly, second)
+
+        assertEquals(both, merge(both, both, emptyList()))
+        assertEquals(both, merge(both, emptyList(), both))
+        assertEquals(both, merge(both, emptyList(), emptyList()))
+        assertEquals(both, merge(both, both, listOf(weekly)))
+    }
+
+    @Test
+    fun `duplicate ids are rejected`() {
+        val twice = weekly.copy(subtasks = listOf(leaves, leaves))
+
+        assertThrows<IllegalArgumentException> { merge(emptyList(), listOf(weekly, weekly), emptyList()) }
+        assertThrows<IllegalArgumentException> { merge(emptyList(), emptyList(), listOf(twice)) }
     }
 }

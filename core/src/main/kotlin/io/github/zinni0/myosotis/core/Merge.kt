@@ -12,14 +12,34 @@ fun merge(
     local: List<Task>,
     remote: List<Task>,
 ): List<Task> {
+    listOf(base, local, remote).forEach(::requireUniqueIds)
     val before = base.associateBy { it.id }
     val mine = local.associateBy { it.id }
     val theirs = remote.associateBy { it.id }
     val (first, second) =
         listOf(local, remote).map { tasks -> tasks.map { it.id } }.sortedByDescending { it.toString() }
-    return mergeOrder(base.map { it.id }, first, second).mapNotNull {
-        mergeEntry(before[it], mine[it], theirs[it], { old, new -> old != new }, ::mergeTask)
-    }
+    // Eine fehlende Aufgabe ist nicht gelöscht, dafür gibt es `deletedAt`.
+    val ids = (mergeOrder(base.map { it.id }, first, second) + base.map { it.id }).distinct()
+    return ids.map { mergePresent(before[it], mine[it], theirs[it]) }
+}
+
+private fun requireUniqueIds(tasks: List<Task>) {
+    requireUnique(tasks.map { it.id }, "Aufgaben")
+    tasks.forEach { task -> requireUnique(task.subtasks.map { it.id }, "Unterpunkt") }
+}
+
+private fun requireUnique(
+    ids: List<String>,
+    kind: String,
+) = require(ids.size == ids.toSet().size) { "Doppelte $kind-id: $ids" }
+
+private fun mergePresent(
+    base: Task?,
+    local: Task?,
+    remote: Task?,
+): Task {
+    if (local != null && remote != null) return mergeTask(base, local, remote)
+    return local ?: remote ?: checkNotNull(base)
 }
 
 /** Beide Stände samt Vorfahren, [preferred] gewinnt, wenn beide dasselbe geändert haben. */
@@ -34,7 +54,7 @@ private class Sides<T>(
     }
 }
 
-/** Wurde etwas nur auf einer Seite entfernt, bleibt es, wenn die andere es bearbeitet hat. */
+/** Wurde ein Unterpunkt nur auf einer Seite entfernt, bleibt es, wenn die andere es bearbeitet hat. */
 private fun <T : Any> mergeEntry(
     base: T?,
     first: T?,
