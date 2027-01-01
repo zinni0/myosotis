@@ -80,13 +80,41 @@ class MergeTest {
     }
 
     @Test
-    fun `the schedule is taken as a whole`() {
-        val moved = weekly.reschedule(late, remindFrom = due("2027-02-01"))
+    fun `a completion wins against newer changes of the schedule`() {
+        val done = weekly.complete(early, zone)
+        val today = late.atZone(zone).toLocalDate()
+        val changes =
+            listOf(
+                weekly.skipToday(late, today),
+                weekly.reschedule(late, deadline = due("2027-02-01")),
+                weekly.copy(repeat = Repeat(3, RepeatUnit.DAYS, RepeatBasis.COMPLETION), updatedAt = late),
+            )
 
-        val result = merged(weekly, weekly.complete(early, zone), moved)
+        changes.forEach {
+            val result = merged(weekly, done, it)
 
-        assertEquals(due("2027-02-01"), result.remindFrom)
-        assertNull(result.doneAt)
+            assertEquals(done.remindFrom, result.remindFrom)
+            assertEquals(done.deadline, result.deadline)
+            assertEquals(done.repeat, result.repeat)
+            assertEquals(early, result.doneAt)
+            assertNull(result.notBefore)
+            assertEquals(done.subtasks, result.subtasks)
+            assertEquals(done.missed, result.missed)
+            assertEquals(result.missed, result.complete(late.plusSeconds(1), zone).missed)
+        }
+    }
+
+    @Test
+    fun `a check of the old round does not carry into the new one`() {
+        val done = weekly.complete(early, zone)
+        val checked = weekly.checkSubtask("leaves", late, zone)
+        val added = weekly.copy(subtasks = weekly.subtasks + Subtask(id = "soil", title = "Erde", doneAt = late))
+
+        val result = merged(weekly, done, checked)
+
+        assertEquals(done.subtasks, result.subtasks)
+        assertEquals(done.missed, result.missed)
+        assertNull(merged(weekly, done, added.copy(updatedAt = late)).subtasks.last().doneAt)
     }
 
     @Test

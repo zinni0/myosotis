@@ -107,6 +107,14 @@ private fun combine(
     val newer = compareByDescending<Task> { it.updatedAt }.thenByDescending { it.toString() }
     val (preferred, other) = listOf(local, remote).sortedWith(newer)
     val sides = Sides(base, preferred, other)
+    // Eine Erledigung geht nicht verloren. Bei zweien zählt die spätere.
+    val completed =
+        listOf(
+            preferred,
+            other,
+        ).filter { it.isCompletedSince(base) }.maxByOrNull { checkNotNull(it.doneAt) }
+    val closer = completed?.takeIf { it.repeat != null }
+    val subtasks = mergeSubtasks(sides, closer)
     return preferred
         .copy(
             title = sides.pick { it.title },
@@ -114,11 +122,11 @@ private fun combine(
             priority = sides.pick { it.priority },
             days = sides.pick { it.days },
             postponements = mergePostponements(sides),
-            subtasks = mergeSubtasks(sides),
-            missed = mergeMissed(sides),
+            subtasks = subtasks,
+            missed = mergeMissed(sides, closer, subtasks),
             deletedAt = mergeDeletion(sides),
             undo = null,
-        ).with(sides.pick { it.schedule() })
+        ).with(completed?.schedule() ?: sides.pick { it.schedule() })
 }
 
 /** Der Terminstand gehört zusammen, sonst entstünden Mischzustände. */
@@ -154,7 +162,7 @@ private fun Task.content() = copy(deletedAt = null, updatedAt = Instant.EPOCH, u
 
 /** Derselbe Aufschub auf beiden Geräten zählt einmal. */
 private fun mergePostponements(sides: Sides<Task>): List<Postponement> =
-    mergeHistory(sides, { it.postponements }, { it.at }) { own, theirs ->
+    mergeHistory(sides, sides.preferred, { it.postponements }, { it.at }) { own, theirs ->
         val known = own.map { Triple(it.field, it.from, it.to) }.toSet()
         theirs.filterNot { Triple(it.field, it.from, it.to) in known }
     }
@@ -162,30 +170,44 @@ private fun mergePostponements(sides: Sides<Task>): List<Postponement> =
 /**
  * Der erste neue Eintrag je Unterpunkt zählt auf beiden Seiten ab demselben Stand.
  * Haben beide einen, sind es dieselben ausgefallenen Runden.
+ *
+ * Hat [closer] die Runde abgeschlossen, gilt sein Verlauf. Von der anderen Seite bleiben nur
+ * Unterpunkte mit eigenem Rhythmus, die übrigen Runden sind bei ihm schon gezählt.
  */
-private fun mergeMissed(sides: Sides<Task>): List<MissedRounds> =
-    mergeHistory(sides, { it.missed }, { it.at }) { own, theirs ->
+private fun mergeMissed(
+    sides: Sides<Task>,
+    closer: Task?,
+    subtasks: List<Subtask>,
+): List<MissedRounds> {
+    val ownRhythm = subtasks.filter { it.rhythm != null }.map { it.id }.toSet()
+    return mergeHistory(sides, closer ?: sides.preferred, { it.missed }, { it.at }) { own, theirs ->
         val counted = own.map { it.subtaskId }.toSet()
         val repeated = theirs.distinctBy { it.subtaskId }.filter { it.subtaskId in counted }
-        theirs - repeated.toSet()
+        val independent = theirs.filter { closer == null || it.subtaskId in ownRhythm }
+        independent - repeated.toSet()
     }
+}
 
 /** Vereinigung beider Verläufe. Was eine Seite entfernt hat, etwa durch "Rückgängig", bleibt weg. */
 private fun <T> mergeHistory(
     sides: Sides<Task>,
+    leading: Task,
     history: (Task) -> List<T>,
     at: (T) -> Instant,
     withoutRepeated: (own: List<T>, theirs: List<T>) -> List<T>,
 ): List<T> {
     val base = sides.base?.let(history).orEmpty()
-    val preferred = history(sides.preferred)
-    val other = history(sides.other)
-    val kept = base.filter { it in preferred && it in other }
-    val added = preferred - base.toSet()
-    return (kept + added + withoutRepeated(added, other - base.toSet())).distinct().sortedBy(at)
+    val own = history(leading)
+    val theirs = history(if (leading === sides.preferred) sides.other else sides.preferred)
+    val kept = base.filter { it in own && it in theirs }
+    val added = own - base.toSet()
+    return (kept + added + withoutRepeated(added, theirs - base.toSet())).distinct().sortedBy(at)
 }
 
-private fun mergeSubtasks(sides: Sides<Task>): List<Subtask> {
+private fun mergeSubtasks(
+    sides: Sides<Task>,
+    closer: Task?,
+): List<Subtask> {
     val base =
         sides.base
             ?.subtasks
@@ -193,12 +215,27 @@ private fun mergeSubtasks(sides: Sides<Task>): List<Subtask> {
             .associateBy { it.id }
     val preferred = sides.preferred.subtasks.associateBy { it.id }
     val other = sides.other.subtasks.associateBy { it.id }
-    return mergeOrder(base.keys.toList(), preferred.keys.toList(), other.keys.toList()).mapNotNull {
-        val side = if (it in preferred) sides.preferred else sides.other
+    val closed = closer?.subtasks.orEmpty().associateBy { it.id }
+    return mergeOrder(base.keys.toList(), preferred.keys.toList(), other.keys.toList()).mapNotNull { id ->
+        val side = if (id in preferred) sides.preferred else sides.other
         val closedRound = side.repeat != null && side.isCompletedSince(sides.base)
-        mergeEntry(base[it], preferred[it], other[it], { old, new -> isEdited(old, new, closedRound) }, ::mergeSubtask)
+        mergeEntry(
+            base[id],
+            preferred[id],
+            other[id],
+            { old, new -> isEdited(old, new, closedRound) },
+            { old, first, second -> mergeSubtask(old, first, second, closed[id]) },
+        )?.let { if (closer == null) it else it.inRoundOf(closed[id]) }
     }
 }
+
+/** Ohne eigenen Rhythmus gilt der Haken der Seite, die die Runde abgeschlossen hat. [closed] ist ihr Stand. */
+private fun Subtask.inRoundOf(closed: Subtask?): Subtask =
+    when {
+        rhythm != null -> this
+        closed != null && closed.hasKindOf(this) -> with(closed.check())
+        else -> copy(doneAt = null)
+    }
 
 /** Was beim Abschluss einer Runde von selbst passiert, ist keine Bearbeitung. */
 private fun isEdited(
@@ -231,6 +268,7 @@ private fun mergeSubtask(
     base: Subtask?,
     preferred: Subtask,
     other: Subtask,
+    closed: Subtask?,
 ): Subtask {
     val sides = Sides(base, preferred, other)
     // Zusammen gewählt, sonst gäbe es einen einmaligen mit Rhythmus.
@@ -243,7 +281,9 @@ private fun mergeSubtask(
             early = sides.pick { it.early },
             addedAt = sides.pick { it.addedAt },
         )
-    return merged.with(mergeCheck(sides, merged))
+    // Für die Buchführung zum Rundenabschluss führt dessen Seite.
+    val leading = if (closed == other) Sides(base, other, preferred) else sides
+    return merged.with(mergeCheck(leading, merged))
 }
 
 /** Bei eigenem Rhythmus überdauert ein Haken die Runde, er geht auch gegen einen neueren Abschluss nicht verloren. */
