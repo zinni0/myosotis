@@ -88,11 +88,19 @@ So gibt es die Logik nur einmal, für Handy und PC.
 | `undo` | Stand vor den letzten Aktionen, für "Rückgängig" |
 
 Zusammengeführt wird mit drei Ständen (gemeinsamer Vorfahre, lokal, entfernt),
-zugeordnet über die id. Was nur eine Seite geändert hat, gilt; haben beide
-dasselbe Feld geändert, gewinnt der neuere `updatedAt`. Terminstand und Haken
-eines Unterpunkts zählen je als ein Feld, die Verläufe werden vereinigt, ohne
-Entferntes zurückzuholen. Bearbeiten gewinnt gegen Löschen. Gelöschte Aufgaben
-bleiben als Markierung erhalten, damit sie nicht wieder auftauchen. "Rückgängig"
+zugeordnet über die id, doppelte ids sind ein Fehler. Was nur eine Seite geändert
+hat, gilt; haben beide dasselbe Feld geändert, gewinnt der neuere `updatedAt`.
+Terminstand, Rhythmus samt `once` und Haken eines Unterpunkts zählen je als ein
+Feld, nach einem Wechsel der Art gilt der alte Haken nicht mehr. Die Verläufe
+werden vereinigt, ohne Entferntes zurückzuholen.
+
+Eine Erledigung gewinnt auch gegen neuere Änderungen am Terminstand. Ihre Seite
+bestimmt Termin, Haken der Unterpunkte ohne eigenen Rhythmus und ausgefallene
+Runden. Haken beider Seiten, nach denen nichts mehr dran ist, schließen die Runde.
+
+Bearbeiten, auch das Zurücknehmen eines Hakens, gewinnt gegen das Entfernen
+eines Unterpunkts und gegen das Löschen. Gelöschte Aufgaben bleiben als
+Markierung erhalten; eine Aufgabe, die in einem Stand fehlt, bleibt. "Rückgängig"
 bleibt nur, wenn allein eine Seite die Aufgabe geändert hat.
 
 ## Erinnerungen
