@@ -1,7 +1,9 @@
 package io.github.zinni0.myosotis.core
 
 import java.nio.ByteBuffer
+import java.nio.CharBuffer
 import java.security.SecureRandom
+import java.text.Normalizer
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.SecretKeyFactory
@@ -28,7 +30,9 @@ class DecryptionFailedException : TaskCipherException("Nicht entschlüsselbar: f
  * endian), Salt (16), Nonce (12), danach Chiffrat mit Prüfwert. Der Kopf ist
  * als AAD mit authentifiziert.
  *
- * Das übergebene Passwort wird nicht verändert, löschen muss es der Aufrufer.
+ * Das Passwort zählt in der Unicode-Form NFC, damit Umlaute von Handy und PC
+ * denselben Schlüssel ergeben. Das übergebene Array wird nicht verändert,
+ * löschen muss es der Aufrufer.
  */
 object TaskCipher {
     private val MAGIC = "MYOS".toByteArray(Charsets.US_ASCII)
@@ -108,7 +112,7 @@ object TaskCipher {
         iterations: Int,
         nonce: ByteArray,
     ): Cipher {
-        val spec = PBEKeySpec(password, salt, iterations, KEY_BITS)
+        val spec = keySpec(password, salt, iterations)
         var encoded: ByteArray? = null
         try {
             encoded = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
@@ -118,6 +122,24 @@ object TaskCipher {
         } finally {
             encoded?.fill(0)
             spec.clearPassword()
+        }
+    }
+
+    private fun keySpec(
+        password: CharArray,
+        salt: ByteArray,
+        iterations: Int,
+    ): PBEKeySpec {
+        val chars = CharBuffer.wrap(password)
+        // Nur wenn nötig, denn der String dabei lässt sich nicht löschen.
+        if (Normalizer.isNormalized(chars, Normalizer.Form.NFC)) {
+            return PBEKeySpec(password, salt, iterations, KEY_BITS)
+        }
+        val normalized = Normalizer.normalize(chars, Normalizer.Form.NFC).toCharArray()
+        try {
+            return PBEKeySpec(normalized, salt, iterations, KEY_BITS)
+        } finally {
+            normalized.fill('\u0000')
         }
     }
 }

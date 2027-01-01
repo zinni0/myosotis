@@ -92,6 +92,16 @@ class TaskCipherTest {
     }
 
     @Test
+    fun `composed and decomposed umlauts are the same password`() {
+        val composed = "Pr\u00fcf-Passwort".toCharArray()
+        val decomposed = "Pru\u0308f-Passwort".toCharArray()
+
+        assertArrayEquals(plaintext, TaskCipher.decrypt(vector, decomposed))
+        assertArrayEquals(plaintext, TaskCipher.decrypt(TaskCipher.encrypt(plaintext, decomposed), composed))
+        assertArrayEquals("Pru\u0308f-Passwort".toCharArray(), decomposed)
+    }
+
+    @Test
     fun `an empty password is rejected`() {
         assertThrows(IllegalArgumentException::class.java) { TaskCipher.encrypt(plaintext, CharArray(0)) }
         assertThrows(IllegalArgumentException::class.java) { TaskCipher.decrypt(vector, CharArray(0)) }
