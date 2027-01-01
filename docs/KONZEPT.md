@@ -87,8 +87,13 @@ So gibt es die Logik nur einmal, für Handy und PC.
 | `doneAt`, `deletedAt`, `updatedAt` | Status und Zusammenführen |
 | `undo` | Stand vor den letzten Aktionen, für "Rückgängig" |
 
-Beim Zusammenführen gewinnt je Aufgabe der neuere `updatedAt`. Gelöschtes
-bleibt als Markierung erhalten, damit es nicht wieder auftaucht.
+Zusammengeführt wird mit drei Ständen (gemeinsamer Vorfahre, lokal, entfernt),
+zugeordnet über die id. Was nur eine Seite geändert hat, gilt; haben beide
+dasselbe Feld geändert, gewinnt der neuere `updatedAt`. Terminstand und Haken
+eines Unterpunkts zählen je als ein Feld, die Verläufe werden vereinigt, ohne
+Entferntes zurückzuholen. Bearbeiten gewinnt gegen Löschen. Gelöschte Aufgaben
+bleiben als Markierung erhalten, damit sie nicht wieder auftauchen. "Rückgängig"
+bleibt nur, wenn allein eine Seite die Aufgabe geändert hat.
 
 ## Erinnerungen
 Statt vieler einzelner Meldungen gibt es einen Tagesplan.
