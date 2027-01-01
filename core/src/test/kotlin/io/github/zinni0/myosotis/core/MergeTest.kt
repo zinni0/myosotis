@@ -270,6 +270,19 @@ class MergeTest {
     }
 
     @Test
+    fun `a check after completing the same round stays`() {
+        val first = weekly.complete(early, zone)
+        val second = weekly.complete(late, zone)
+        val checked = first.checkSubtask("leaves", late.plusSeconds(60), zone)
+
+        val result = merged(weekly, checked, second)
+
+        assertEquals(late.plusSeconds(60), result.subtasks.first().doneAt)
+        assertEquals(second.remindFrom, result.remindFrom)
+        assertEquals(checked.missed.last(), result.missed.last())
+    }
+
+    @Test
     fun `editing wins against deleting`() {
         assertNull(merged(weekly, weekly.deleted(late), weekly.titled("Balkon", early)).deletedAt)
         assertEquals(late, merged(weekly, weekly.deleted(late), weekly).deletedAt)

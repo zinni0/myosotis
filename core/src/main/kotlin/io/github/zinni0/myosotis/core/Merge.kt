@@ -113,13 +113,10 @@ private fun combine(
     val (preferred, other) = listOf(local, remote).sortedWith(newer)
     val sides = Sides(base, preferred, other)
     // Eine Erledigung geht nicht verloren. Bei zweien zählt die spätere.
-    val completed =
-        listOf(
-            preferred,
-            other,
-        ).filter { it.isCompletedSince(base) }.maxByOrNull { checkNotNull(it.doneAt) }
-    val closer = completed?.takeIf { it.repeat != null }
-    val subtasks = mergeSubtasks(sides, closer)
+    val done = listOf(preferred, other).filter { it.isCompletedSince(base) }.sortedByDescending { it.doneAt }
+    val completed = done.firstOrNull()
+    val round = roundEnd(done)
+    val subtasks = mergeSubtasks(sides, round)
     val merged =
         preferred.copy(
             title = sides.pick { it.title },
@@ -128,12 +125,37 @@ private fun combine(
             days = sides.pick { it.days },
             postponements = mergePostponements(sides),
             subtasks = subtasks,
-            missed = mergeMissed(sides, closer, subtasks),
+            missed = mergeMissed(sides, round, subtasks),
             deletedAt = mergeDeletion(sides),
             undo = null,
         )
     val result = merged.with(completed?.schedule() ?: sides.pick { it.schedule() })
     return if (completed == null) result.completingRound(sides, zone) else result
+}
+
+/** [closer] hat die Runde abgeschlossen, [peer] dieselbe auch, nur früher. */
+private class RoundEnd(
+    val closer: Task,
+    val peer: Task?,
+) {
+    /** Was [peer] nach seinem Abschluss abgehakt hat, gehört schon zur neuen Runde. */
+    fun laterCheck(subtaskId: String): Subtask? {
+        val since = peer?.doneAt ?: return null
+        return peer.subtasks.find { it.id == subtaskId && it.doneAt != null && it.doneAt > since }
+    }
+
+    fun isLater(entry: MissedRounds): Boolean = peer?.doneAt?.let { entry.at > it } ?: false
+
+    /** Ob [closer] diese Runden nach seinem Abschluss selbst festgehalten hat. */
+    fun closerHasLater(subtaskId: String?): Boolean =
+        closer.missed.any { it.subtaskId == subtaskId && it.at > checkNotNull(closer.doneAt) }
+}
+
+/** [done] sind die Seiten, die erledigt haben, die maßgebliche zuerst. */
+private fun roundEnd(done: List<Task>): RoundEnd? {
+    val closer = done.firstOrNull()?.takeIf { it.repeat != null } ?: return null
+    val peer = done.getOrNull(1)?.takeIf { it.remindFrom == closer.remindFrom && it.deadline == closer.deadline }
+    return RoundEnd(closer, peer)
 }
 
 /** Haben beide Seiten abgehakt und ist damit nichts mehr dran, ist die Runde erledigt. */
@@ -211,20 +233,21 @@ private fun mergePostponements(sides: Sides<Task>): List<Postponement> =
  * Der erste neue Eintrag je Unterpunkt zählt auf beiden Seiten ab demselben Stand.
  * Haben beide einen, sind es dieselben ausgefallenen Runden.
  *
- * Hat [closer] die Runde abgeschlossen, gilt sein Verlauf. Von der anderen Seite bleiben nur
- * Unterpunkte mit eigenem Rhythmus, die übrigen Runden sind bei ihm schon gezählt.
+ * Nach einem Abschluss gilt der Verlauf seiner Seite. Von der anderen bleiben Unterpunkte mit
+ * eigenem Rhythmus und was sie danach abgehakt hat, die übrigen Runden sind schon gezählt.
  */
 private fun mergeMissed(
     sides: Sides<Task>,
-    closer: Task?,
+    round: RoundEnd?,
     subtasks: List<Subtask>,
 ): List<MissedRounds> {
     val ownRhythm = subtasks.filter { it.rhythm != null }.map { it.id }.toSet()
-    return mergeHistory(sides, closer ?: sides.preferred, { it.missed }, { it.at }) { own, theirs ->
+    return mergeHistory(sides, round?.closer ?: sides.preferred, { it.missed }, { it.at }) { own, theirs ->
         val counted = own.map { it.subtaskId }.toSet()
-        val repeated = theirs.distinctBy { it.subtaskId }.filter { it.subtaskId in counted }
-        val independent = theirs.filter { closer == null || it.subtaskId in ownRhythm }
-        independent - repeated.toSet()
+        val (later, earlier) = theirs.partition { round?.isLater(it) == true }
+        val repeated = earlier.distinctBy { it.subtaskId }.filter { it.subtaskId in counted }
+        val independent = earlier.filter { round == null || it.subtaskId in ownRhythm }
+        independent - repeated.toSet() + later.filterNot { round?.closerHasLater(it.subtaskId) == true }
     }
 }
 
@@ -246,7 +269,7 @@ private fun <T> mergeHistory(
 
 private fun mergeSubtasks(
     sides: Sides<Task>,
-    closer: Task?,
+    round: RoundEnd?,
 ): List<Subtask> {
     val base =
         sides.base
@@ -255,7 +278,12 @@ private fun mergeSubtasks(
             .associateBy { it.id }
     val preferred = sides.preferred.subtasks.associateBy { it.id }
     val other = sides.other.subtasks.associateBy { it.id }
-    val closed = closer?.subtasks.orEmpty().associateBy { it.id }
+    val closed =
+        round
+            ?.closer
+            ?.subtasks
+            .orEmpty()
+            .associateBy { it.id }
     return mergeOrder(base.keys.toList(), preferred.keys.toList(), other.keys.toList()).mapNotNull { id ->
         val side = if (id in preferred) sides.preferred else sides.other
         val closedRound = side.repeat != null && side.isCompletedSince(sides.base)
@@ -265,17 +293,20 @@ private fun mergeSubtasks(
             other[id],
             { old, new -> isEdited(old, new, closedRound) },
             { old, first, second -> mergeSubtask(old, first, second, closed[id]) },
-        )?.let { if (closer == null) it else it.inRoundOf(closed[id]) }
+        )?.let { if (round == null) it else it.inRoundOf(round) }
     }
 }
 
-/** Ohne eigenen Rhythmus gilt der Haken der Seite, die die Runde abgeschlossen hat. [closed] ist ihr Stand. */
-private fun Subtask.inRoundOf(closed: Subtask?): Subtask =
-    when {
-        rhythm != null -> this
-        closed != null && closed.hasKindOf(this) -> with(closed.check())
-        else -> copy(doneAt = null)
-    }
+/** Ohne eigenen Rhythmus gilt der Haken der Seite, die die Runde abgeschlossen hat, oder ein späterer. */
+private fun Subtask.inRoundOf(round: RoundEnd): Subtask {
+    if (rhythm != null) return this
+    val closed = round.closer.subtasks.find { it.id == id }
+    val source =
+        listOfNotNull(round.laterCheck(id), closed)
+            .filter { it.hasKindOf(this) }
+            .maxByOrNull { it.doneAt ?: Instant.MIN }
+    return source?.let { with(it.check()) } ?: copy(doneAt = null)
+}
 
 /** Was beim Abschluss einer Runde von selbst passiert, ist keine Bearbeitung. */
 private fun isEdited(
