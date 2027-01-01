@@ -295,19 +295,24 @@ private fun mergeSubtasks(
             other[id],
             { old, new -> isEdited(old, new, closedRound) },
             { old, first, second -> mergeSubtask(old, first, second, closed[id]) },
-        )?.let { if (round == null) it else it.inRoundOf(round) }
+        )?.let { if (round == null) it else it.inRoundOf(round, base[id]) }
     }
 }
 
 /** Ohne eigenen Rhythmus gilt der Haken der Seite, die die Runde abgeschlossen hat, oder ein späterer. */
-private fun Subtask.inRoundOf(round: RoundEnd): Subtask {
+private fun Subtask.inRoundOf(
+    round: RoundEnd,
+    base: Subtask?,
+): Subtask {
     if (rhythm != null) return this
     val closed = round.closer.subtasks.find { it.id == id }
     val source =
         listOfNotNull(round.laterCheck(id), closed)
             .filter { it.hasKindOf(this) }
             .maxByOrNull { it.doneAt ?: Instant.MIN }
-    return source?.let { with(it.check()) } ?: copy(doneAt = null)
+    // Der geleerte Haken bleibt als früherer, sonst wäre die Bearbeitung nicht mehr zu erkennen.
+    return source?.let { with(it.check()) }
+        ?: copy(doneAt = null, previousDoneAt = doneAt ?: base?.doneAt ?: previousDoneAt)
 }
 
 /** Was beim Abschluss einer Runde von selbst passiert, ist keine Bearbeitung. */
@@ -321,6 +326,7 @@ private fun isEdited(
         subtask.rhythm != base.rhythm ||
         subtask.once != base.once ||
         subtask.early != base.early ||
+        subtask.previousDoneAt != base.previousDoneAt ||
         // Auch ein zurückgenommener Haken zählt, der beim Rundenabschluss geleerte nicht.
         (subtask.doneAt != base.doneAt && !cleared)
 }

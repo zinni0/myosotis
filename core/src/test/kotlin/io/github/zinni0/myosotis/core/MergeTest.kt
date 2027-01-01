@@ -294,6 +294,17 @@ class MergeTest {
     }
 
     @Test
+    fun `a removed but checked subtask stays when merged again`() {
+        val done = weekly.complete(early, zone).without("leaves", early)
+        val checked = weekly.checkSubtask("leaves", late, zone)
+        val before = checked.copy(updatedAt = early)
+        val unchecked = before.uncheckSubtask("leaves", late)
+
+        assertEquals(2, merged(weekly, done, checked).subtasks.size)
+        assertEquals(2, merged(before, before.complete(late, zone).without("leaves", late), unchecked).subtasks.size)
+    }
+
+    @Test
     fun `editing wins against deleting`() {
         assertNull(merged(weekly, weekly.deleted(late), weekly.titled("Balkon", early)).deletedAt)
         assertEquals(late, merged(weekly, weekly.deleted(late), weekly).deletedAt)
