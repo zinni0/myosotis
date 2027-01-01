@@ -42,6 +42,16 @@ Schlüssel aus einem Passwort).
 - Ist das Passwort verloren und gibt es keine lokale Kopie, sind die Daten
   verloren.
 - Was ein KI-Werkzeug am PC entschlüsselt liest, geht an dessen Anbieter.
+- Beim Handywechsel braucht es Token und Passwort.
+
+Vorgaben für den Abgleich:
+
+- Bei unbekanntem Format gibt es keinen Rückfall auf Klartext.
+- Eine alte, echte Version der Datei erkennt die Verschlüsselung (GCM) nicht
+  als veraltet (Rollback).
+- Die Einrichtung verlangt eine Mindeststärke des Passworts.
+- Nach einem Passwortwechsel bleiben alte Stände im Git-Verlauf mit dem alten
+  Passwort lesbar.
 
 Grenze: Änderungen vom PC kommen nicht sofort an, sondern beim nächsten
 Abgleich (App-Start und regelmäßig im Hintergrund).
