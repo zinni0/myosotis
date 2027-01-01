@@ -317,6 +317,17 @@ class MergeTest {
     }
 
     @Test
+    fun `clearing an earlier check by completing the round is not editing`() {
+        val soil = Subtask(id = "soil", title = "Erde")
+        val base = weekly.copy(subtasks = listOf(leaves.copy(previousDoneAt = early.minusSeconds(86_400)), soil))
+        val checked = base.checkSubtask("leaves", early, zone).checkSubtask("soil", early.plusSeconds(1), zone)
+
+        val result = merged(base, checked, base.without("leaves", late))
+
+        assertEquals(listOf("soil"), result.subtasks.map { it.id })
+    }
+
+    @Test
     fun `editing wins against deleting`() {
         assertNull(merged(weekly, weekly.deleted(late), weekly.titled("Balkon", early)).deletedAt)
         assertEquals(late, merged(weekly, weekly.deleted(late), weekly).deletedAt)

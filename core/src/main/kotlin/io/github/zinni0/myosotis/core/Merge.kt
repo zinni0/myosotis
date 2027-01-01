@@ -340,11 +340,13 @@ private fun isEdited(
     closedRound: Boolean,
 ): Boolean {
     val cleared = closedRound && base.rhythm == null && subtask.doneAt == null
+    // Beim Abhaken wird der frühere Haken auch geleert, nur ein neu gemerkter zählt.
+    val remembered = subtask.previousDoneAt != null && subtask.previousDoneAt != base.previousDoneAt
     return subtask.title != base.title ||
         subtask.rhythm != base.rhythm ||
         subtask.once != base.once ||
         subtask.early != base.early ||
-        subtask.previousDoneAt != base.previousDoneAt ||
+        remembered ||
         // Auch ein zurückgenommener Haken zählt, der beim Rundenabschluss geleerte nicht.
         (subtask.doneAt != base.doneAt && !cleared)
 }
