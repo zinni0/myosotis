@@ -99,6 +99,8 @@ bestimmt Termin, Haken der Unterpunkte ohne eigenen Rhythmus und ausgefallene
 Runden. Haben beide erledigt, zählt die weiter fortgeschrittene Runde; bei
 derselben Runde bleibt auch, was danach für die neue abgehakt wurde. Bringen beide
 Seiten eigene Haken mit und ist danach nichts mehr dran, ist die Runde erledigt.
+Eine Grenze: Bei Wiederholung ab Erledigung führen Erledigungen an verschiedenen
+Tagen zu verschiedenen Runden, ein späterer Haken der früheren Seite geht verloren.
 
 Bearbeiten, auch das Zurücknehmen eines Hakens, gewinnt gegen das Entfernen
 eines Unterpunkts und gegen das Löschen. Gelöschte Aufgaben bleiben als
