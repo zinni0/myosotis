@@ -185,6 +185,24 @@ class MergeTest {
     }
 
     @Test
+    fun `taking a check back counts as editing`() {
+        val checked = weekly.checkSubtask("cactus", early, zone)
+
+        val result = merged(checked, checked.without("cactus", late), checked.uncheckSubtask("cactus", early))
+
+        assertNull(result.subtasks.single { it.id == "cactus" }.doneAt)
+    }
+
+    @Test
+    fun `sorting is kept when the other side only adds`() {
+        val sorted = weekly.copy(subtasks = listOf(cactus, leaves), updatedAt = early)
+
+        val result = merged(weekly, sorted, weekly.addSubtask("Erde", late))
+
+        assertEquals(listOf("Kakteen", "Blätter", "Erde"), result.subtasks.map { it.title })
+    }
+
+    @Test
     fun `editing wins against deleting`() {
         assertNull(merged(weekly, weekly.deleted(late), weekly.titled("Balkon", early)).deletedAt)
         assertEquals(late, merged(weekly, weekly.deleted(late), weekly).deletedAt)

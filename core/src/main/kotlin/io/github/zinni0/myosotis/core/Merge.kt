@@ -71,7 +71,20 @@ private fun mergeOrder(
     base: List<String>,
     preferred: List<String>,
     other: List<String>,
-): List<String> = if (preferred == base) (other + preferred).distinct() else (preferred + other).distinct()
+): List<String> {
+    val onlyOtherSorted = isReordered(base, other) && !isReordered(base, preferred)
+    return if (onlyOtherSorted || preferred == base) {
+        (other + preferred).distinct()
+    } else {
+        (preferred + other).distinct()
+    }
+}
+
+/** Nur die gemeinsamen zählen, Hinzufügen und Entfernen sortiert nicht um. */
+private fun isReordered(
+    base: List<String>,
+    side: List<String>,
+): Boolean = side.filter { it in base } != base.filter { it in side }
 
 private fun mergeTask(
     base: Task?,
@@ -181,7 +194,9 @@ private fun mergeSubtasks(sides: Sides<Task>): List<Subtask> {
     val preferred = sides.preferred.subtasks.associateBy { it.id }
     val other = sides.other.subtasks.associateBy { it.id }
     return mergeOrder(base.keys.toList(), preferred.keys.toList(), other.keys.toList()).mapNotNull {
-        mergeEntry(base[it], preferred[it], other[it], ::isEdited, ::mergeSubtask)
+        val side = if (it in preferred) sides.preferred else sides.other
+        val closedRound = side.repeat != null && side.isCompletedSince(sides.base)
+        mergeEntry(base[it], preferred[it], other[it], { old, new -> isEdited(old, new, closedRound) }, ::mergeSubtask)
     }
 }
 
@@ -189,12 +204,22 @@ private fun mergeSubtasks(sides: Sides<Task>): List<Subtask> {
 private fun isEdited(
     base: Subtask,
     subtask: Subtask,
-): Boolean =
-    subtask.title != base.title ||
+    closedRound: Boolean,
+): Boolean {
+    val cleared = closedRound && base.rhythm == null && subtask.doneAt == null
+    return subtask.title != base.title ||
         subtask.rhythm != base.rhythm ||
         subtask.once != base.once ||
         subtask.early != base.early ||
-        subtask.isCheckedSince(base)
+        // Auch ein zurückgenommener Haken zählt, der beim Rundenabschluss geleerte nicht.
+        (subtask.doneAt != base.doneAt && !cleared)
+}
+
+private fun Task.isCompletedSince(base: Task?): Boolean {
+    val done = doneAt ?: return false
+    val before = base?.doneAt ?: return true
+    return done > before
+}
 
 private fun Subtask.isCheckedSince(base: Subtask?): Boolean {
     val done = doneAt ?: return false
