@@ -172,6 +172,19 @@ class MergeTest {
     }
 
     @Test
+    fun `changing the kind clears the check of the old one`() {
+        val once = weekly.copy(subtasks = listOf(leaves.copy(once = true), cactus), updatedAt = early)
+        val own = weekly.copy(subtasks = listOf(leaves.copy(rhythm = cactus.rhythm), cactus), updatedAt = late)
+
+        val result = merged(weekly, once, own).subtasks.first()
+        val checked = merged(weekly, weekly.checkSubtask("leaves", late, zone), once).subtasks.first()
+
+        assertEquals(cactus.rhythm to false, result.rhythm to result.once)
+        assertNull(checked.doneAt)
+        assertEquals(true, checked.once)
+    }
+
+    @Test
     fun `editing wins against deleting`() {
         assertNull(merged(weekly, weekly.deleted(late), weekly.titled("Balkon", early)).deletedAt)
         assertEquals(late, merged(weekly, weekly.deleted(late), weekly).deletedAt)

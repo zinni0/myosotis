@@ -208,25 +208,32 @@ private fun mergeSubtask(
     other: Subtask,
 ): Subtask {
     val sides = Sides(base, preferred, other)
+    // Zusammen gewählt, sonst gäbe es einen einmaligen mit Rhythmus.
+    val kind = sides.pick { it.rhythm to it.once }
     val merged =
         preferred.copy(
             title = sides.pick { it.title },
-            rhythm = sides.pick { it.rhythm },
-            once = sides.pick { it.once },
+            rhythm = kind.first,
+            once = kind.second,
             early = sides.pick { it.early },
             addedAt = sides.pick { it.addedAt },
         )
-    return merged.with(mergeCheck(sides, merged.rhythm))
+    return merged.with(mergeCheck(sides, merged))
 }
 
 /** Bei eigenem Rhythmus überdauert ein Haken die Runde, er geht auch gegen einen neueren Abschluss nicht verloren. */
 private fun mergeCheck(
     sides: Sides<Subtask>,
-    rhythm: Rhythm?,
+    merged: Subtask,
 ): Check {
-    val checked = listOf(sides.preferred, sides.other).filter { it.isCheckedSince(sides.base) }
-    return if (rhythm != null && checked.size == 1) checked.single().check() else sides.pick { it.check() }
+    // Nach einem Wechsel der Art gilt der Haken der alten nicht mehr.
+    val sameKind = listOf(sides.preferred, sides.other).filter { it.hasKindOf(merged) }
+    if (sameKind.size == 1) return sameKind.single().check()
+    val checked = sameKind.filter { it.isCheckedSince(sides.base) }
+    return if (merged.rhythm != null && checked.size == 1) checked.single().check() else sides.pick { it.check() }
 }
+
+private fun Subtask.hasKindOf(other: Subtask) = (rhythm == null) == (other.rhythm == null) && once == other.once
 
 /** Die Felder rund um den Haken gehören zusammen. */
 private data class Check(
