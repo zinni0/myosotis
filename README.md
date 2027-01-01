@@ -6,9 +6,20 @@ ohne Kosten.
 
 Myosotis ist das Vergissmeinnicht.
 
-Stand: Das Projektgerüst steht (Build, Tests, CI). Die App und das
-Kommandozeilenwerkzeug haben noch keine nutzbaren Funktionen. Was geplant ist,
-steht in [docs/KONZEPT.md](docs/KONZEPT.md).
+Stand: Erste Version der App, noch ohne Abgleich. Die Aufgaben liegen nur auf
+dem Handy und gehen beim Deinstallieren verloren. Das Kommandozeilenwerkzeug hat
+noch keine Befehle. Was geplant ist, steht in [docs/KONZEPT.md](docs/KONZEPT.md)
+und in den [Issues](https://github.com/zinni0/myosotis/issues).
+
+## Die App
+
+- Aufgaben anlegen, bearbeiten, erledigen und löschen, mit Priorität, "Erinnern
+  ab", "Bis spätestens" und Wiederholung.
+- Erinnerungen als Benachrichtigung, Ruhezeit von 22 bis 8 Uhr, auch nach einem
+  Neustart. Dafür Benachrichtigungen erlauben. Manche Hersteller verzögern sie
+  durch Akkusparen (bei Samsung "Schlafende Apps").
+- Je Aufgabe sichtbar, wie oft sie in den letzten 1 bis 12 Wochen aufgeschoben
+  wurde.
 
 ## Entwicklung
 
@@ -44,7 +55,8 @@ Android Studio signiert mit einem anderen Schlüssel: Seine APK lässt sich nich
 deinstallieren, um das zu umgehen, dabei gehen die App-Daten verloren.
 
 Die Oberfläche lässt sich ohne Handy ansehen: in Android Studio
-`MainActivity.kt` öffnen und auf "Split" oder "Design" umschalten (Compose
+eine Datei unter `app/src/main/kotlin/io/github/zinni0/myosotis/app/ui/` öffnen
+(etwa `TaskListScreen.kt`) und auf "Split" oder "Design" umschalten (Compose
 Preview).
 
 Für VS Code mit der Erweiterung "Dev Containers" in den Benutzereinstellungen

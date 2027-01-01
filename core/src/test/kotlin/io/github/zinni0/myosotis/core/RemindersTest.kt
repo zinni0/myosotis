@@ -8,6 +8,17 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 class RemindersTest {
+    @Test
+    fun `times in the quiet hours move to their end`() {
+        mapOf(
+            "2026-03-01T21:59" to "2026-03-01T21:59",
+            "2026-03-01T22:00" to "2026-03-02T08:00",
+            "2026-03-02T03:00" to "2026-03-02T08:00",
+        ).forEach { (time, expected) ->
+            assertEquals(LocalDateTime.parse(expected), outsideQuietHours(LocalDateTime.parse(time)))
+        }
+    }
+
     private val berlin = ZoneId.of("Europe/Berlin")
 
     private fun local(text: String) = LocalDateTime.parse(text).atZone(berlin).toInstant()

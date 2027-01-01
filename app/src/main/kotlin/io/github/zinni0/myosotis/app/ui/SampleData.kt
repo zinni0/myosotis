@@ -1,0 +1,55 @@
+package io.github.zinni0.myosotis.app.ui
+
+import io.github.zinni0.myosotis.app.Editor
+import io.github.zinni0.myosotis.app.UiState
+import io.github.zinni0.myosotis.app.toDraft
+import io.github.zinni0.myosotis.core.DueDate
+import io.github.zinni0.myosotis.core.PostponedField
+import io.github.zinni0.myosotis.core.Postponement
+import io.github.zinni0.myosotis.core.Priority
+import io.github.zinni0.myosotis.core.Repeat
+import io.github.zinni0.myosotis.core.RepeatBasis
+import io.github.zinni0.myosotis.core.RepeatUnit
+import io.github.zinni0.myosotis.core.Task
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+
+/** Nur für die Previews. */
+internal object SampleData {
+    private val day = LocalDate.of(2027, 1, 4)
+    private val updatedAt = Instant.parse("2027-01-01T09:00:00Z")
+
+    val tasks =
+        listOf(
+            Task(
+                id = "1",
+                title = "Bücher zurückgeben",
+                priority = Priority.HIGH,
+                remindFrom = DueDate(day),
+                deadline = DueDate(day.plusWeeks(3), LocalTime.of(18, 0)),
+                postponements = listOf(Postponement(updatedAt, PostponedField.DEADLINE, DueDate(day), DueDate(day))),
+                updatedAt = updatedAt,
+            ),
+            Task(
+                id = "2",
+                title = "Blumen gießen",
+                notes = "Auch die auf dem Balkon",
+                remindFrom = DueDate(day.plusDays(1)),
+                repeat = Repeat(1, RepeatUnit.WEEKS, RepeatBasis.COMPLETION),
+                updatedAt = updatedAt,
+            ),
+            Task(
+                id = "3",
+                title = "Paket zur Post bringen",
+                priority = Priority.LOW,
+                remindFrom = DueDate(day.minusDays(3)),
+                doneAt = updatedAt,
+                updatedAt = updatedAt,
+            ),
+        )
+
+    val state = UiState(tasks = tasks, now = updatedAt.plusSeconds(3600))
+
+    val editor = Editor(id = "2", draft = tasks[1].toDraft())
+}

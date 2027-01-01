@@ -1,0 +1,35 @@
+package io.github.zinni0.myosotis.app.ui
+
+import io.github.zinni0.myosotis.app.DraftError
+import io.github.zinni0.myosotis.app.R
+import io.github.zinni0.myosotis.core.Priority
+import io.github.zinni0.myosotis.core.RepeatBasis
+import io.github.zinni0.myosotis.core.RepeatUnit
+
+fun Priority.label(): Int =
+    when (this) {
+        Priority.HIGH -> R.string.priority_high
+        Priority.MEDIUM -> R.string.priority_medium
+        Priority.LOW -> R.string.priority_low
+    }
+
+fun RepeatUnit.label(): Int =
+    when (this) {
+        RepeatUnit.DAYS -> R.string.unit_days
+        RepeatUnit.WEEKS -> R.string.unit_weeks
+        RepeatUnit.MONTHS -> R.string.unit_months
+        RepeatUnit.YEARS -> R.string.unit_years
+    }
+
+fun RepeatBasis.label(): Int =
+    when (this) {
+        RepeatBasis.SCHEDULED -> R.string.basis_scheduled
+        RepeatBasis.COMPLETION -> R.string.basis_completion
+    }
+
+fun DraftError.label(): Int =
+    when (this) {
+        DraftError.TITLE_MISSING -> R.string.error_title_missing
+        DraftError.DEADLINE_BEFORE_REMIND_FROM -> R.string.error_deadline_before_remind_from
+        DraftError.INTERVAL_INVALID -> R.string.error_interval_invalid
+    }

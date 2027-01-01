@@ -30,7 +30,10 @@ internal open class IsoSerializer<T : Any>(
     override fun serialize(
         encoder: Encoder,
         value: T,
-    ) = encoder.encodeString(value.toString())
+    ) {
+        requireSupported(value)
+        encoder.encodeString(value.toString())
+    }
 
     override fun deserialize(decoder: Decoder): T {
         val text = decoder.decodeString()
@@ -40,8 +43,13 @@ internal open class IsoSerializer<T : Any>(
             } catch (e: DateTimeParseException) {
                 throw SerializationException("Ungültiger Wert: $text", e)
             }
-        if (!isSupported(value)) throw SerializationException("Wert außerhalb des Bereichs: $text")
+        requireSupported(value)
         return value
+    }
+
+    /** Gilt auch beim Schreiben, sonst entstünde eine Datei, die sich nicht mehr lesen lässt. */
+    private fun requireSupported(value: T) {
+        if (!isSupported(value)) throw SerializationException("Wert außerhalb des Bereichs: $value")
     }
 }
 

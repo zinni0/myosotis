@@ -1,4 +1,53 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Myosotis</string>
+    <string name="add_task">Neue Aufgabe</string>
+    <string name="edit_task">Aufgabe bearbeiten</string>
+    <string name="no_tasks">Noch keine Aufgaben.</string>
+    <string name="done">Erledigt</string>
+    <string name="is_done">Erledigt</string>
+    <string name="save">Speichern</string>
+    <string name="back">Zurück</string>
+    <string name="delete">Löschen</string>
+    <string name="delete_question">Aufgabe löschen?</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="ok">OK</string>
+    <string name="title">Titel</string>
+    <string name="notes">Notizen</string>
+    <string name="priority">Priorität</string>
+    <string name="priority_high">Hoch</string>
+    <string name="priority_medium">Mittel</string>
+    <string name="priority_low">Niedrig</string>
+    <string name="remind_from">Erinnern ab</string>
+    <string name="deadline">Bis spätestens</string>
+    <string name="remind_from_value">Erinnern ab %1$s</string>
+    <string name="deadline_value">Bis spätestens %1$s</string>
+    <string name="repeats">wiederkehrend</string>
+    <string name="repeat">Wiederholen</string>
+    <string name="interval">Intervall</string>
+    <string name="unit">Einheit</string>
+    <string name="unit_days">Tage</string>
+    <string name="unit_weeks">Wochen</string>
+    <string name="unit_months">Monate</string>
+    <string name="unit_years">Jahre</string>
+    <string name="basis">Gerechnet</string>
+    <string name="basis_scheduled">ab Termin</string>
+    <string name="basis_completion">ab Erledigung</string>
+    <string name="add_time">Uhrzeit wählen</string>
+    <string name="remove_time">Ohne Uhrzeit</string>
+    <string name="error_title_missing">Bitte einen Titel eingeben.</string>
+    <string name="error_deadline_before_remind_from">„Erinnern ab“ liegt nach „Bis spätestens“.</string>
+    <string name="error_interval_invalid">Das Intervall muss zwischen 1 und 1000 liegen.</string>
+    <string name="problem_unreadable">Die Aufgabendatei lässt sich nicht lesen. Sie wird nicht verändert.</string>
+    <string name="problem_save_failed">Speichern fehlgeschlagen.</string>
+    <string name="reminder_channel">Erinnerungen</string>
+    <string name="notifications_off">Benachrichtigungen sind ausgeschaltet, es wird nicht erinnert.</string>
+    <string name="exact_alarms_off">Ohne Erlaubnis für exakte Alarme kommen Erinnerungen verspätet.</string>
+    <string name="allow">Erlauben</string>
+    <string name="postponements_weeks">Aufschübe, Wochen:</string>
+    <string name="postponed_count">%1$d× aufgeschoben %2$s</string>
+    <plurals name="last_weeks">
+        <item quantity="one">in der letzten Woche</item>
+        <item quantity="other">in den letzten %1$d Wochen</item>
+    </plurals>
 </resources>

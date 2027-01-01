@@ -96,6 +96,17 @@ class TaskJsonTest {
     }
 
     @Test
+    fun `values out of range are not written`() {
+        listOf(
+            task(remindFrom = due("+10000-01-01")),
+            task(deadline = due("1969-12-31")),
+            task().copy(doneAt = Instant.parse("+10000-01-01T00:00:00Z")),
+        ).forEach {
+            assertThrows(SerializationException::class.java) { TaskJson.encode(listOf(it)) }
+        }
+    }
+
+    @Test
     fun `limits themselves are accepted`() {
         val tasks =
             listOf(
