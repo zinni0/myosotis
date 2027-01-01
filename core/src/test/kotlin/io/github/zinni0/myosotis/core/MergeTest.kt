@@ -260,6 +260,16 @@ class MergeTest {
     }
 
     @Test
+    fun `removing a one time subtask on both sides completes nothing`() {
+        val once = weekly.copy(subtasks = listOf(leaves.copy(once = true)))
+
+        val result = merged(once, once.without("leaves", early), once.without("leaves", late))
+
+        assertNull(result.doneAt)
+        assertEquals(once.remindFrom, result.remindFrom)
+    }
+
+    @Test
     fun `editing wins against deleting`() {
         assertNull(merged(weekly, weekly.deleted(late), weekly.titled("Balkon", early)).deletedAt)
         assertEquals(late, merged(weekly, weekly.deleted(late), weekly).deletedAt)

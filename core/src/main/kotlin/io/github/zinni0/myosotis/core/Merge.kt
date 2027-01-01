@@ -156,12 +156,18 @@ private fun Task.checksSince(base: Task): List<Instant> {
     return subtasks.filter { it.isCheckedSince(before[it.id]) }.mapNotNull { it.doneAt }
 }
 
-/** Einmalige verschwinden beim Abhaken. */
+/**
+ * Einmalige verschwinden beim Abhaken. Nur dann steht er noch im gemerkten Stand,
+ * Entfernen im Editor verwirft den.
+ */
 private fun Task.hasChecked(due: List<Subtask>): Boolean =
     due.any { before ->
         val now = subtasks.find { it.id == before.id }
-        now?.isCheckedSince(before) ?: before.once
+        now?.isCheckedSince(before) ?: (before.once && remembers(before.id))
     }
+
+private fun Task.remembers(subtaskId: String): Boolean =
+    generateSequence(undo) { it.undo }.any { state -> state.subtasks.any { it.id == subtaskId } }
 
 /** Der Terminstand gehört zusammen, sonst entstünden Mischzustände. */
 private data class Schedule(
