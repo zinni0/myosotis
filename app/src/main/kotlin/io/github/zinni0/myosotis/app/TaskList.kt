@@ -4,6 +4,8 @@ import io.github.zinni0.myosotis.core.Task
 import io.github.zinni0.myosotis.core.complete
 import io.github.zinni0.myosotis.core.isPossibleOn
 import io.github.zinni0.myosotis.core.needOrder
+import io.github.zinni0.myosotis.core.skipToday
+import io.github.zinni0.myosotis.core.startDate
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -23,7 +25,7 @@ fun List<Task>.visible(today: LocalDate): List<Task> =
             compareBy<Task> { it.group(today) }
                 // Zuletzt Erledigtes zuerst.
                 .thenByDescending { if (it.isDone) it.doneAt else null }
-                .thenBy { if (it.group(today) == Group.LATER) it.remindFrom.date else LocalDate.MIN }
+                .thenBy { if (it.group(today) == Group.LATER) it.startDate else LocalDate.MIN }
                 .then(needOrder(today)),
         )
 
@@ -32,7 +34,7 @@ private enum class Group { DUE, NOT_TODAY, LATER, DONE }
 private fun Task.group(today: LocalDate) =
     when {
         isDone -> Group.DONE
-        remindFrom.date > today -> Group.LATER
+        startDate > today -> Group.LATER
         !isPossibleOn(today) -> Group.NOT_TODAY
         else -> Group.DUE
     }
@@ -46,6 +48,12 @@ fun List<Task>.complete(
 /** `complete` ist bei Wiederholungen nicht idempotent. */
 private fun Task.wasJustCompleted(at: Instant): Boolean =
     doneAt != null && Duration.between(doneAt, at).abs() < DOUBLE_TAP
+
+fun List<Task>.skipToday(
+    id: String,
+    at: Instant,
+    today: LocalDate,
+): List<Task> = change(id) { it.skipToday(at, today) }
 
 fun List<Task>.delete(
     id: String,

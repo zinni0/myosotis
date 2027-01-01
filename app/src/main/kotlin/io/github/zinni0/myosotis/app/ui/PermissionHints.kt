@@ -42,7 +42,7 @@ private fun Hint(
 @Preview(showBackground = true)
 @Composable
 private fun PermissionHintsPreview() {
-    MaterialTheme {
+    MyosotisTheme {
         Column { PermissionHints(Permissions(notifications = false, exactAlarms = false), {}, {}) }
     }
 }

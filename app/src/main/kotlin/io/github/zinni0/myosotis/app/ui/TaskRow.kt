@@ -1,0 +1,204 @@
+package io.github.zinni0.myosotis.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import io.github.zinni0.myosotis.app.R
+import io.github.zinni0.myosotis.app.UiState
+import io.github.zinni0.myosotis.app.format.formatDate
+import io.github.zinni0.myosotis.app.format.formatDue
+import io.github.zinni0.myosotis.core.Priority
+import io.github.zinni0.myosotis.core.Task
+
+/** Kompakte Zeile: Haken, Titel, eine Meta-Zeile, Stufe. [checked] zeigt eine erledigte Runde. */
+@Composable
+fun TaskRow(
+    task: Task,
+    state: UiState,
+    checked: Boolean,
+    actions: ListActions,
+) {
+    Card(
+        onClick = { actions.edit(task.id) },
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+    ) {
+        Row(Modifier.padding(vertical = 4.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            CheckCircle(task.title, checked) { actions.done(task.id) }
+            Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                Title(task.title, checked)
+                MetaLine(task, state, checked)
+            }
+            if (!checked) LevelDots(task.priority)
+            if (!checked && state.canSkip(task)) SkipMenu(task.title) { actions.skip(task.id) }
+        }
+    }
+}
+
+/** Erledigtes lässt sich nicht wieder öffnen. */
+@Composable
+private fun CheckCircle(
+    title: String,
+    checked: Boolean,
+    onCheck: () -> Unit,
+) {
+    val label = stringResource(if (checked) R.string.checked_task else R.string.check_task, title)
+    val accent = MaterialTheme.colorScheme.primary
+    Box(
+        Modifier
+            .size(48.dp)
+            .toggleable(value = checked, enabled = !checked, role = Role.Checkbox) { onCheck() }
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(24.dp)
+                .background(if (checked) accent else Color.Transparent, CircleShape)
+                .border(2.dp, accent, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (checked) Text("✓", color = MaterialTheme.colorScheme.onPrimary)
+        }
+    }
+}
+
+@Composable
+private fun Title(
+    title: String,
+    checked: Boolean,
+) {
+    Text(
+        title,
+        style = MaterialTheme.typography.titleMedium,
+        color = if (checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+        textDecoration = if (checked) TextDecoration.LineThrough else null,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+private fun MetaLine(
+    task: Task,
+    state: UiState,
+    checked: Boolean,
+) {
+    val text = if (checked) AnnotatedString(stringResource(R.string.done_section)) else openMeta(task, state)
+    if (text.isEmpty()) return
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/** Überfälliges zuerst und mit Wort, damit es nicht abgeschnitten wird und nicht nur an der Farbe hängt. */
+@Composable
+private fun openMeta(
+    task: Task,
+    state: UiState,
+): AnnotatedString {
+    val days = state.daysOpen(task)
+    val postponed = state.postponements(task)
+    val parts =
+        listOfNotNull(
+            state.startsOn(task)?.let { stringResource(R.string.starts_on, formatDate(it)) },
+            task.deadline?.let { stringResource(R.string.until, formatDue(it)) },
+            if (days > 0) pluralStringResource(R.plurals.open_since, days, days) else null,
+            if (task.repeat != null) stringResource(R.string.repeats) else null,
+            if (postponed > 0) stringResource(R.string.postponed_short, postponed) else null,
+        ).joinToString(" · ")
+    val overdue = if (state.isOverdue(task)) stringResource(R.string.overdue) else null
+    val overdueStyle = SpanStyle(color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold)
+    return buildAnnotatedString {
+        if (overdue != null) withStyle(overdueStyle) { append(overdue) }
+        if (overdue != null && parts.isNotEmpty()) append(" · ")
+        append(parts)
+    }
+}
+
+/** Die Stufe als fünf Punkte, die Zahl der gefüllten sagt sie auch ohne Farbe. */
+@Composable
+private fun LevelDots(priority: Priority) {
+    val label = stringResource(R.string.level_of_five, priority.level, stringResource(priority.label()))
+    val accent = MaterialTheme.colorScheme.primary
+    Row(
+        Modifier.padding(horizontal = 4.dp).semantics { contentDescription = label },
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Priority.entries.indices.forEach {
+            val filled = it < priority.level
+            Box(
+                Modifier
+                    .size(6.dp)
+                    .background(if (filled) accent else Color.Transparent, CircleShape)
+                    .border(1.dp, accent, CircleShape),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SkipMenu(
+    title: String,
+    onSkip: () -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val label = stringResource(R.string.more_actions, title)
+    Box {
+        TextButton(
+            onClick = { open = true },
+            modifier = Modifier.size(48.dp).semantics { contentDescription = label },
+        ) {
+            Text("⋮", style = MaterialTheme.typography.titleLarge)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.not_today)) },
+                onClick = {
+                    open = false
+                    onSkip()
+                },
+            )
+        }
+    }
+}

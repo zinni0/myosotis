@@ -12,7 +12,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +21,7 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.MutableCreationExtras
 import io.github.zinni0.myosotis.app.reminders.canScheduleExactAlarms
 import io.github.zinni0.myosotis.app.ui.MyosotisScreen
+import io.github.zinni0.myosotis.app.ui.MyosotisTheme
 import io.github.zinni0.myosotis.app.ui.PermissionHints
 import io.github.zinni0.myosotis.app.ui.Permissions
 
@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val state by viewModel.model.state.collectAsState()
-            MaterialTheme {
+            MyosotisTheme {
                 MyosotisScreen(state, viewModel.model) {
                     PermissionHints(permissions, ::openNotificationSettings, ::openExactAlarmSettings)
                 }

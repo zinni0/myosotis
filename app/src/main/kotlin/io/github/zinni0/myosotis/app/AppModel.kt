@@ -4,9 +4,12 @@ import io.github.zinni0.myosotis.app.reminders.ReminderScheduling
 import io.github.zinni0.myosotis.core.DigestTimes
 import io.github.zinni0.myosotis.core.Task
 import io.github.zinni0.myosotis.core.daysOpen
+import io.github.zinni0.myosotis.core.firstPossibleDayFrom
 import io.github.zinni0.myosotis.core.isOpen
 import io.github.zinni0.myosotis.core.isOverdue
+import io.github.zinni0.myosotis.core.isPossibleOn
 import io.github.zinni0.myosotis.core.postponementCount
+import io.github.zinni0.myosotis.core.startDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,6 +18,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 
 enum class Problem { UNREADABLE, SAVE_FAILED, DIGEST_TIMES }
 
@@ -45,9 +49,18 @@ data class UiState(
     val digestTimes: DigestTimes = DigestTimes(),
     val today: LocalDate = LocalDate.MIN,
     val time: LocalTime = LocalTime.MIN,
+    val zone: ZoneId = ZoneOffset.UTC,
 ) {
-    val openTasks: List<Task> get() = tasks.filterNot { it.isDone }
-    val doneTasks: List<Task> get() = tasks.filter { it.isDone }
+    val todayList: TodayList get() = todayList(tasks, today.atTime(time), zone)
+
+    /** "Heute nicht" gibt es nur für das, was heute dran und möglich ist. */
+    fun canSkip(task: Task): Boolean = task.isOpen && task.startDate <= today && task.isPossibleOn(today)
+
+    /** Der nächste Tag, an dem eine heute nicht anstehende Aufgabe dran ist, sonst `null`. */
+    fun startsOn(task: Task): LocalDate? {
+        if (!task.isOpen) return null
+        return task.firstPossibleDayFrom(maxOf(today, task.startDate)).takeIf { it > today }
+    }
 
     fun isOverdue(task: Task): Boolean = task.isOverdue(today.atTime(time))
 
@@ -124,6 +137,12 @@ class AppModel(
         write(id) { it.complete(id, now(), zone()) }
     }
 
+    fun skipToday(id: String) {
+        // Nicht der angezeigte Tag, die App kann über Mitternacht offen gewesen sein.
+        val at = now()
+        write(id) { it.skipToday(id, at, at.atZone(zone()).toLocalDate()) }
+    }
+
     private fun open(editor: Editor?) {
         memory.editor = editor
         mutableState.update { it.copy(editor = editor) }
@@ -144,30 +163,28 @@ class AppModel(
 
     private fun show(result: StoreResult): Boolean {
         mutableState.update {
+            val state = it.atCurrentTime()
             when (result) {
                 is StoreResult.Success -> {
-                    val time = now()
-                    val local = time.atZone(zone()).toLocalDateTime()
-                    val today = local.toLocalDate()
-                    it.copy(
-                        tasks = result.tasks.visible(today),
-                        problem = null,
-                        now = time,
-                        today = today,
-                        time = local.toLocalTime(),
-                    )
+                    state.copy(tasks = result.tasks.visible(state.today), problem = null)
                 }
 
                 // Der Editor bleibt offen, ein Lesefehler kann vorübergehend sein.
                 StoreResult.Unreadable -> {
-                    it.copy(tasks = emptyList(), problem = Problem.UNREADABLE)
+                    state.copy(tasks = emptyList(), problem = Problem.UNREADABLE)
                 }
 
                 StoreResult.SaveFailed -> {
-                    it.copy(problem = Problem.SAVE_FAILED)
+                    state.copy(problem = Problem.SAVE_FAILED)
                 }
             }
         }
         return result is StoreResult.Success
+    }
+
+    private fun UiState.atCurrentTime(): UiState {
+        val instant = now()
+        val local = instant.atZone(zone()).toLocalDateTime()
+        return copy(now = instant, today = local.toLocalDate(), time = local.toLocalTime(), zone = zone())
     }
 }

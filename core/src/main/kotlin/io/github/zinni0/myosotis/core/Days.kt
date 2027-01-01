@@ -2,6 +2,9 @@ package io.github.zinni0.myosotis.core
 
 import java.time.LocalDate
 
+/** Ab wann die laufende Runde dran ist. */
+val Task.startDate: LocalDate get() = maxOf(remindFrom.date, notBefore ?: remindFrom.date)
+
 fun Task.isPossibleOn(date: LocalDate): Boolean = days.isEmpty() || date.dayOfWeek in days
 
 /** [date] selbst oder der nächste mögliche Tag danach. */

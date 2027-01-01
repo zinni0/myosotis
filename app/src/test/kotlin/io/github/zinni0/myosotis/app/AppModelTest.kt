@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalTime
 import kotlin.io.path.deleteExisting
@@ -35,13 +36,15 @@ class AppModelTest {
             override var times = DigestTimes()
         }
 
+    private var clock = NOW
+
     private val model by lazy { newModel() }
 
     private fun newModel(): AppModel {
         val repository = TaskRepository(TaskStore(directory.resolve("tasks.json")))
         val reminders =
             ReminderScheduling(repository, alarms, FakeNotifications(), FakeMemory(), { ZONE }, digestSetting::times)
-        return AppModel(repository, { NOW }, { ZONE }, reminders, setting, editorMemory, digestSetting)
+        return AppModel(repository, { clock }, { ZONE }, reminders, setting, editorMemory, digestSetting)
     }
 
     private val state get() = model.state.value
@@ -135,8 +138,44 @@ class AppModelTest {
 
         model.complete(state.tasks.first { it.title == "fertig" }.id)
 
-        assertEquals(listOf("offen"), state.openTasks.map { it.title })
-        assertEquals(listOf("fertig"), state.doneTasks.map { it.title })
+        assertEquals(listOf("offen"), state.todayList.today.map { it.title })
+        assertEquals(listOf("fertig"), state.todayList.done.map { it.title })
+    }
+
+    @Test
+    fun `not today moves a task to later and counts as postponed`() {
+        addTask("gießen")
+        val id = state.tasks.single().id
+        assertEquals(true, state.canSkip(state.tasks.single()))
+
+        model.skipToday(id)
+
+        val task = state.tasks.single()
+        assertEquals(listOf("gießen"), state.todayList.later.map { it.title })
+        assertEquals(due("2026-03-03").date, state.startsOn(task))
+        assertEquals(1, state.postponements(task))
+        assertEquals(false, state.canSkip(task))
+    }
+
+    @Test
+    fun `not today counts from the current day, not the shown one`() {
+        addTask("gießen")
+        clock = NOW.plusSeconds(86_400)
+
+        model.skipToday(state.tasks.single().id)
+
+        assertEquals(due("2026-03-04").date, state.tasks.single().notBefore)
+    }
+
+    @Test
+    fun `not today is not offered on an impossible day`() {
+        // Der 2. März 2026 ist ein Montag.
+        model.add()
+        model.change(state.editor!!.draft.copy(title = "a", days = setOf(DayOfWeek.FRIDAY)))
+        model.save()
+
+        assertEquals(false, state.canSkip(state.tasks.single()))
+        assertEquals(due("2026-03-06").date, state.startsOn(state.tasks.single()))
     }
 
     @Test
@@ -154,6 +193,7 @@ class AppModelTest {
         model.refresh()
 
         assertEquals(Problem.UNREADABLE, state.problem)
+        assertEquals(due("2026-03-02").date, state.today)
     }
 
     @Test

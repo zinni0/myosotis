@@ -61,6 +61,7 @@ So gibt es die Logik nur einmal, für Handy und PC.
 | `deadline` | "bis spätestens" |
 | `repeat` | Intervall und Einheit, gerechnet ab Termin oder ab Erledigung |
 | `days` | Wochentage, an denen die Aufgabe möglich ist, ohne Angabe alle |
+| `notBefore` | "Heute nicht": die laufende Runde ruht bis zu diesem Tag |
 | `subtasks` | Unterpunkte, nur Text und Haken |
 | `repeat.monthDay` | gewünschter Tag im Monat, falls ein kürzerer Monat ihn gekürzt hat |
 | `postponements` | Verlauf der Aufschübe: Zeitpunkt, altes und neues Datum |
@@ -108,11 +109,33 @@ Ein Ziel wie "bis Freitag 16 Uhr, notfalls Samstag" ergibt sich aus
   Die gespeicherte Stufe ändert sich nicht.
 - Zählt nicht als Aufschub.
 
-## Unterpunkte und Pause
-- Unterpunkte sind eine Checkliste ohne eigene Fristen oder Erinnerungen. Bei
-  wiederkehrenden Aufgaben sind die Haken beim nächsten Mal wieder leer.
-- Eine Pause (Urlaub, Krankheit) hält Erinnerungen an, ohne dass sich danach
-  Überfälliges stapelt.
+## Unterpunkte
+- Eine Aufgabe kann Unterpunkte haben, mit Text und Haken.
+- Jeder Unterpunkt kann einen eigenen Rhythmus haben, ohne Angabe gilt der
+  der Aufgabe. Gerechnet wird ab dem letzten Abhaken.
+- Die Aufgabe zeigt die fälligen Unterpunkte und gilt als erledigt, wenn
+  diese abgehakt sind. Die übrigen erscheinen erst beim Aufklappen.
+- Je Unterpunkt ist wählbar, ob er sich vorziehen lässt. Vorzeitiges Abhaken
+  startet seinen Rhythmus neu.
+- Unterpunkte haben keine eigenen Erinnerungen.
+
+## Ausgefallene Runden
+- Beginnt die nächste Runde, während eine wiederkehrende Aufgabe oder ein
+  Unterpunkt noch offen ist, zählt "ausgefallen" um eins hoch. Die Aufgabe
+  steht weiterhin nur einmal da.
+- Abhaken setzt den angezeigten Zähler auf null, der Verlauf bleibt erhalten.
+
+## Pause
+Eine Pause (Urlaub, Krankheit) hält Erinnerungen an, ohne dass sich danach
+Überfälliges oder Ausgefallenes stapelt.
+
+## Oberfläche
+- Farben nach dem Vergissmeinnicht: helles Blau, Gelb als kleiner Akzent,
+  hell und dunkel nach Systemeinstellung.
+- Die Startseite ist eine Heute-Liste: Überfällig, Heute (höchstens fünf),
+  "Wenn noch Luft ist" eingeklappt, Erledigt. Kompakte Zeilen mit rundem
+  Haken, die Stufe als fünf Punkte, Einstellungen hinter einem Symbol.
+- "Heute nicht" verschiebt nur die laufende Runde und zählt als Aufschub.
 
 ## Aufschieben
 Je Aufgabe ist sichtbar, wie oft sie in den letzten x Wochen aufgeschoben

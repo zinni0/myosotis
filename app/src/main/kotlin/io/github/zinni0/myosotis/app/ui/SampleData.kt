@@ -57,7 +57,15 @@ internal object SampleData {
             ),
         )
 
-    val state = UiState(tasks = tasks, now = updatedAt.plusSeconds(3600), today = day.plusDays(2))
+    private val more =
+        listOf("Aufpumpen", "Sortieren", "Reparieren", "Einwerfen", "Spitzen").mapIndexed { index, title ->
+            Task(id = "more$index", title = title, remindFrom = DueDate(day.plusDays(2)), updatedAt = updatedAt)
+        }
+
+    private val later =
+        Task(id = "later", title = "Regal aufbauen", remindFrom = DueDate(day.plusWeeks(2)), updatedAt = updatedAt)
+
+    val state = UiState(tasks = tasks + more + later, now = updatedAt.plusSeconds(3600), today = day.plusDays(2))
 
     val editor = Editor(id = "2", draft = tasks[1].toDraft())
 }

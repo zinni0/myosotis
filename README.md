@@ -25,8 +25,13 @@ und in den [Issues](https://github.com/zinni0/myosotis/issues).
   erlauben. Manche Hersteller verzögern sie durch Akkusparen (bei Samsung
   "Schlafende Apps").
 - Verpasstes bleibt offen, zeigt seit wie vielen Tagen und rückt nach oben.
+- Startseite "Heute" mit Fortschritt: Überfällig, Heute (höchstens fünf),
+  eingeklappt "Wenn noch Luft ist", "Später" und "Erledigt".
+- "Heute nicht" verschiebt nur die laufende Runde auf den nächsten möglichen
+  Tag und zählt als Aufschub, die Wiederholung behält ihren Rhythmus.
+- Farben nach dem Vergissmeinnicht, hell oder dunkel wie das System.
 - Je Aufgabe sichtbar, wie oft sie in den letzten 1 bis 12 Wochen aufgeschoben
-  wurde.
+  wurde. Zeitraum und Planzeiten stehen in den Einstellungen.
 
 ## Entwicklung
 

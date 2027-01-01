@@ -12,6 +12,11 @@ class FormatTest {
     }
 
     @Test
+    fun `the heading names the weekday`() {
+        assertEquals("Freitag, 1. Januar", formatDayHeading(due("2027-01-01").date))
+    }
+
+    @Test
     fun `picker millis keep the day`() {
         listOf("1970-01-01", "2026-03-29", "9999-12-31").map { due(it).date }.forEach {
             assertEquals(it, pickerDate(it.toPickerMillis()))

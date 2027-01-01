@@ -2,6 +2,7 @@ package io.github.zinni0.myosotis.core
 
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
 
 /**
@@ -22,9 +23,25 @@ fun Task.reschedule(
     return copy(
         remindFrom = remindFrom,
         deadline = deadline,
+        notBefore = notBefore.takeIf { remindFrom == this.remindFrom },
         postponements = postponements + postponed,
         updatedAt = at,
     )
+}
+
+/**
+ * "Heute nicht": verschiebt nur die laufende Runde auf den nächsten möglichen Tag und zählt als Aufschub.
+ * `remindFrom` und `deadline` bleiben, sonst verschöbe sich die ganze Serie.
+ */
+fun Task.skipToday(
+    at: Instant,
+    today: LocalDate,
+): Task {
+    if (!isOpen || startDate > today || !isPossibleOn(today)) return this
+    val next = firstPossibleDayFrom(today.plusDays(1))
+    val postponement =
+        Postponement(at, PostponedField.REMIND_FROM, DueDate(today, remindFrom.time), DueDate(next, remindFrom.time))
+    return copy(notBefore = next, postponements = postponements + postponement, updatedAt = at)
 }
 
 /** Wie oft in den letzten [weeks] Wochen aufgeschoben wurde. Beide Daten auf einmal zählen einfach. */

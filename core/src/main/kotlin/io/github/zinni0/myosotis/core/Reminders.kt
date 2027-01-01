@@ -29,7 +29,7 @@ fun Task.nextReminder(
     zone: ZoneId,
 ): Instant? {
     if (!isOpen || !remindsIndividually) return null
-    val requested = outsideQuietHours(remindFrom.date.atTime(remindFrom.time ?: LocalTime.MIDNIGHT))
+    val requested = outsideQuietHours(startDate.atTime(remindFrom.time ?: LocalTime.MIDNIGHT))
     val start = firstPossibleDayFrom(requested.toLocalDate()).atTime(requested.toLocalTime())
 
     fun LocalDateTime.instant() = atZone(zone).toInstant()

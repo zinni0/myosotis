@@ -105,6 +105,8 @@ data class Task(
     val remindFrom: DueDate,
     val deadline: DueDate? = null,
     val repeat: Repeat? = null,
+    /** "Heute nicht": Die laufende Runde ruht bis zu diesem Tag, die Daten der Serie bleiben. */
+    val notBefore: LocalDate? = null,
     val postponements: List<Postponement> = emptyList(),
     val doneAt: Instant? = null,
     val deletedAt: Instant? = null,
