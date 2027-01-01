@@ -116,7 +116,10 @@ data class Subtask(
     /** Ob er sich abhaken lässt, bevor er dran ist. */
     val early: Boolean = true,
     val doneAt: Instant? = null,
-    /** Haken davor, damit ein versehentlicher ihn nicht verliert. */
+    /**
+     * Haken davor, damit ein versehentlicher ihn nicht verliert. Beim Zusammenführen auch der,
+     * den ein Rundenabschluss bei einem geretteten Unterpunkt geleert hat, siehe [merge].
+     */
     val previousDoneAt: Instant? = null,
     /** Offen aus der letzten Runde. */
     val carried: Boolean = false,
