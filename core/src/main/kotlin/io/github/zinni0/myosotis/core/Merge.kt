@@ -2,6 +2,7 @@ package io.github.zinni0.myosotis.core
 
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * Führt zwei Stände mit ihrem gemeinsamen Vorfahren [base] zusammen, zugeordnet über die id.
@@ -11,6 +12,7 @@ fun merge(
     base: List<Task>,
     local: List<Task>,
     remote: List<Task>,
+    zone: ZoneId,
 ): List<Task> {
     listOf(base, local, remote).forEach(::requireUniqueIds)
     val before = base.associateBy { it.id }
@@ -20,7 +22,7 @@ fun merge(
         listOf(local, remote).map { tasks -> tasks.map { it.id } }.sortedByDescending { it.toString() }
     // Eine fehlende Aufgabe ist nicht gelöscht, dafür gibt es `deletedAt`.
     val ids = (mergeOrder(base.map { it.id }, first, second) + base.map { it.id }).distinct()
-    return ids.map { mergePresent(before[it], mine[it], theirs[it]) }
+    return ids.map { mergePresent(before[it], mine[it], theirs[it], zone) }
 }
 
 private fun requireUniqueIds(tasks: List<Task>) {
@@ -37,8 +39,9 @@ private fun mergePresent(
     base: Task?,
     local: Task?,
     remote: Task?,
+    zone: ZoneId,
 ): Task {
-    if (local != null && remote != null) return mergeTask(base, local, remote)
+    if (local != null && remote != null) return mergeTask(base, local, remote, zone)
     return local ?: remote ?: checkNotNull(base)
 }
 
@@ -90,12 +93,13 @@ private fun mergeTask(
     base: Task?,
     local: Task,
     remote: Task,
+    zone: ZoneId,
 ): Task =
     when {
         local == remote -> local
         local == base -> remote
         remote == base -> local
-        else -> combine(base, local, remote)
+        else -> combine(base, local, remote, zone)
     }
 
 /** Beide haben die Aufgabe geändert. Ein gemerkter Stand für "Rückgängig" passt dann nicht mehr. */
@@ -103,6 +107,7 @@ private fun combine(
     base: Task?,
     local: Task,
     remote: Task,
+    zone: ZoneId,
 ): Task {
     val newer = compareByDescending<Task> { it.updatedAt }.thenByDescending { it.toString() }
     val (preferred, other) = listOf(local, remote).sortedWith(newer)
@@ -115,8 +120,8 @@ private fun combine(
         ).filter { it.isCompletedSince(base) }.maxByOrNull { checkNotNull(it.doneAt) }
     val closer = completed?.takeIf { it.repeat != null }
     val subtasks = mergeSubtasks(sides, closer)
-    return preferred
-        .copy(
+    val merged =
+        preferred.copy(
             title = sides.pick { it.title },
             notes = sides.pick { it.notes },
             priority = sides.pick { it.priority },
@@ -126,8 +131,37 @@ private fun combine(
             missed = mergeMissed(sides, closer, subtasks),
             deletedAt = mergeDeletion(sides),
             undo = null,
-        ).with(completed?.schedule() ?: sides.pick { it.schedule() })
+        )
+    val result = merged.with(completed?.schedule() ?: sides.pick { it.schedule() })
+    return if (completed == null) result.completingRound(sides, zone) else result
 }
+
+/** Haben beide Seiten abgehakt und ist damit nichts mehr dran, ist die Runde erledigt. */
+private fun Task.completingRound(
+    sides: Sides<Task>,
+    zone: ZoneId,
+): Task {
+    val base = sides.base ?: return this
+    val both = listOf(sides.preferred, sides.other)
+    val at = both.flatMap { it.checksSince(base) }.maxOrNull() ?: updatedAt
+    val today = at.atZone(zone).toLocalDate()
+    val due = base.subtasks.filter { base.stateOf(it, today, zone) == SubtaskState.DUE }
+    if (!isOpen || both.any { !it.hasChecked(due) } || !isRoundDone(today, zone)) return this
+    // Kein Stand für "Rückgängig", beide Seiten haben die Aufgabe geändert.
+    return complete(at, zone).copy(updatedAt = updatedAt, undo = null)
+}
+
+private fun Task.checksSince(base: Task): List<Instant> {
+    val before = base.subtasks.associateBy { it.id }
+    return subtasks.filter { it.isCheckedSince(before[it.id]) }.mapNotNull { it.doneAt }
+}
+
+/** Einmalige verschwinden beim Abhaken. */
+private fun Task.hasChecked(due: List<Subtask>): Boolean =
+    due.any { before ->
+        val now = subtasks.find { it.id == before.id }
+        now?.isCheckedSince(before) ?: before.once
+    }
 
 /** Der Terminstand gehört zusammen, sonst entstünden Mischzustände. */
 private data class Schedule(

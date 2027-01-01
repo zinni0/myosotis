@@ -23,8 +23,11 @@ class MergeTest {
         local: Task,
         remote: Task,
     ): Task {
-        val result = merge(listOf(base), listOf(local), listOf(remote))
-        assertEquals(result, merge(listOf(base), listOf(remote), listOf(local)))
+        val result = merge(listOf(base), listOf(local), listOf(remote), zone)
+        assertEquals(result, merge(listOf(base), listOf(remote), listOf(local), zone))
+        // Erneutes Zusammenführen ändert nichts mehr.
+        assertEquals(result, merge(listOf(base), result, listOf(local), zone))
+        assertEquals(result, merge(listOf(base), result, listOf(remote), zone))
         assertEquals(result, TaskJson.decode(TaskJson.encode(result)))
         return result.single()
     }
@@ -231,6 +234,32 @@ class MergeTest {
     }
 
     @Test
+    fun `checks of both sides complete the round`() {
+        val first = weekly.checkSubtask("leaves", early, zone)
+        val second = weekly.checkSubtask("cactus", late, zone)
+
+        val result = merged(weekly, first, second)
+
+        assertEquals(due("2027-01-11"), result.remindFrom)
+        assertEquals(late, result.doneAt)
+        assertEquals(listOf(null, late), result.subtasks.map { it.doneAt })
+        assertNull(result.undo)
+    }
+
+    @Test
+    fun `checked one time subtasks of both sides complete the round`() {
+        val once =
+            weekly.copy(
+                subtasks = listOf(leaves.copy(once = true), cactus.copy(id = "buy", rhythm = null, once = true)),
+            )
+
+        val result = merged(once, once.checkSubtask("leaves", early, zone), once.checkSubtask("buy", late, zone))
+
+        assertEquals(emptyList<Subtask>(), result.subtasks)
+        assertEquals(late, result.doneAt)
+    }
+
+    @Test
     fun `editing wins against deleting`() {
         assertNull(merged(weekly, weekly.deleted(late), weekly.titled("Balkon", early)).deletedAt)
         assertEquals(late, merged(weekly, weekly.deleted(late), weekly).deletedAt)
@@ -242,11 +271,11 @@ class MergeTest {
         val own = weekly.copy(id = "2")
         val theirs = weekly.copy(id = "3")
 
-        val result = merge(listOf(weekly), listOf(weekly, own), listOf(weekly, theirs))
+        val result = merge(listOf(weekly), listOf(weekly, own), listOf(weekly, theirs), zone)
 
-        assertEquals(result, merge(listOf(weekly), listOf(weekly, theirs), listOf(weekly, own)))
+        assertEquals(result, merge(listOf(weekly), listOf(weekly, theirs), listOf(weekly, own), zone))
         assertEquals(setOf("1", "2", "3"), result.map { it.id }.toSet())
-        assertEquals(listOf(weekly, theirs), merge(listOf(weekly), listOf(weekly), listOf(weekly, theirs)))
+        assertEquals(listOf(weekly, theirs), merge(listOf(weekly), listOf(weekly), listOf(weekly, theirs), zone))
     }
 
     @Test
@@ -254,17 +283,17 @@ class MergeTest {
         val second = weekly.copy(id = "2")
         val both = listOf(weekly, second)
 
-        assertEquals(both, merge(both, both, emptyList()))
-        assertEquals(both, merge(both, emptyList(), both))
-        assertEquals(both, merge(both, emptyList(), emptyList()))
-        assertEquals(both, merge(both, both, listOf(weekly)))
+        assertEquals(both, merge(both, both, emptyList(), zone))
+        assertEquals(both, merge(both, emptyList(), both, zone))
+        assertEquals(both, merge(both, emptyList(), emptyList(), zone))
+        assertEquals(both, merge(both, both, listOf(weekly), zone))
     }
 
     @Test
     fun `duplicate ids are rejected`() {
         val twice = weekly.copy(subtasks = listOf(leaves, leaves))
 
-        assertThrows<IllegalArgumentException> { merge(emptyList(), listOf(weekly, weekly), emptyList()) }
-        assertThrows<IllegalArgumentException> { merge(emptyList(), emptyList(), listOf(twice)) }
+        assertThrows<IllegalArgumentException> { merge(emptyList(), listOf(weekly, weekly), emptyList(), zone) }
+        assertThrows<IllegalArgumentException> { merge(emptyList(), emptyList(), listOf(twice), zone) }
     }
 }

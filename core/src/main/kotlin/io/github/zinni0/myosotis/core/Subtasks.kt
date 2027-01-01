@@ -68,12 +68,17 @@ fun Task.checkSubtask(
         }
     val checked =
         copy(subtasks = remaining, updatedAt = at).recordMissed(at, missedRounds(subtask, today, zone), id)
-    val roundDone =
-        wasDue && startDate <= today && remaining.none { checked.stateOf(it, today, zone) == SubtaskState.DUE }
+    val roundDone = wasDue && checked.isRoundDone(today, zone)
     val result = if (roundDone) checked.complete(at, zone) else checked
     // Eine Aktion, "Rückgängig" nimmt Haken und Runde zusammen zurück.
     return result.remembering(this)
 }
+
+/** Die Runde hat begonnen und kein Unterpunkt ist mehr dran. */
+internal fun Task.isRoundDone(
+    today: LocalDate,
+    zone: ZoneId,
+): Boolean = startDate <= today && subtasks.none { stateOf(it, today, zone) == SubtaskState.DUE }
 
 /** Nimmt nur den Haken dieses Unterpunkts zurück. */
 fun Task.uncheckSubtask(
