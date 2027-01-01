@@ -60,7 +60,9 @@ So gibt es die Logik nur einmal, für Handy und PC.
 | `remindFrom` | ab wann erinnert wird |
 | `deadline` | "bis spätestens" |
 | `repeat` | Intervall und Einheit, gerechnet ab Termin oder ab Erledigung |
+| `repeat.monthDay` | gewünschter Tag im Monat, falls ein kürzerer Monat ihn gekürzt hat |
 | `postponements` | Verlauf der Aufschübe: Zeitpunkt, altes und neues Datum |
+| `postponements.field` | verlegtes Datum: `remindFrom` oder `deadline` |
 | `doneAt`, `deletedAt`, `updatedAt` | Status und Zusammenführen |
 
 Beim Zusammenführen gewinnt je Aufgabe der neuere `updatedAt`. Gelöschtes

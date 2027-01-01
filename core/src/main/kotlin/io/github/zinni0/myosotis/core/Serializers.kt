@@ -1,0 +1,53 @@
+package io.github.zinni0.myosotis.core
+
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeParseException
+
+/** Jahre, die eine Aufgabe enthalten darf. Weit außerhalb davon hängen oder scheitern die Berechnungen. */
+val SUPPORTED_YEARS = 1970..9999
+
+private val SUPPORTED_INSTANTS =
+    Instant.parse(
+        "${SUPPORTED_YEARS.first}-01-01T00:00:00Z",
+    )..Instant.parse("${SUPPORTED_YEARS.last}-12-31T23:59:59.999999999Z")
+
+/** Schreibt einen java.time-Wert als ISO-8601-Text. */
+internal open class IsoSerializer<T : Any>(
+    name: String,
+    private val parse: (String) -> T,
+    private val isSupported: (T) -> Boolean = { true },
+) : KSerializer<T> {
+    override val descriptor = PrimitiveSerialDescriptor("myosotis.$name", PrimitiveKind.STRING)
+
+    override fun serialize(
+        encoder: Encoder,
+        value: T,
+    ) = encoder.encodeString(value.toString())
+
+    override fun deserialize(decoder: Decoder): T {
+        val text = decoder.decodeString()
+        val value =
+            try {
+                parse(text)
+            } catch (e: DateTimeParseException) {
+                throw SerializationException("Ungültiger Wert: $text", e)
+            }
+        if (!isSupported(value)) throw SerializationException("Wert außerhalb des Bereichs: $text")
+        return value
+    }
+}
+
+internal object InstantSerializer : IsoSerializer<Instant>("Instant", Instant::parse, { it in SUPPORTED_INSTANTS })
+
+internal object LocalDateSerializer :
+    IsoSerializer<LocalDate>("LocalDate", LocalDate::parse, { it.year in SUPPORTED_YEARS })
+
+internal object LocalTimeSerializer : IsoSerializer<LocalTime>("LocalTime", LocalTime::parse)
