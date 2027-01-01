@@ -5,6 +5,7 @@ import io.github.zinni0.myosotis.app.reminders.AndroidAlarms
 import io.github.zinni0.myosotis.app.reminders.AndroidNotifications
 import io.github.zinni0.myosotis.app.reminders.PreferencesReminderMemory
 import io.github.zinni0.myosotis.app.reminders.ReminderScheduling
+import io.github.zinni0.myosotis.core.DigestTimes
 import io.github.zinni0.myosotis.core.TaskStore
 import java.time.ZoneId
 
@@ -19,6 +20,20 @@ fun Context.weeksSetting(): WeeksSetting {
     }
 }
 
+fun Context.digestSetting(): DigestSetting {
+    val preferences = getSharedPreferences("settings", Context.MODE_PRIVATE)
+    return object : DigestSetting {
+        override var times: DigestTimes
+            get() = digestTimesOf(preferences.getString("morning", null), preferences.getString("evening", null))
+            set(value) =
+                preferences
+                    .edit()
+                    .putString("morning", value.morning.toString())
+                    .putString("evening", value.evening.toString())
+                    .apply()
+    }
+}
+
 fun Context.reminderScheduling() =
     ReminderScheduling(
         taskRepository(),
@@ -26,4 +41,5 @@ fun Context.reminderScheduling() =
         AndroidNotifications(this),
         PreferencesReminderMemory(this),
         ZoneId::systemDefault,
+        digestSetting()::times,
     )

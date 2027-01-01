@@ -19,6 +19,7 @@ fun MyosotisScreen(
             onEdit = model::edit,
             onDone = model::complete,
             onWeeks = model::selectWeeks,
+            onDigestTimes = model::selectDigestTimes,
             hints = hints,
         )
     } else {

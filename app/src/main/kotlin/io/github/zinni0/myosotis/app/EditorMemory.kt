@@ -5,6 +5,7 @@ import io.github.zinni0.myosotis.core.Priority
 import io.github.zinni0.myosotis.core.RepeatBasis
 import io.github.zinni0.myosotis.core.RepeatUnit
 import java.time.DateTimeException
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -22,6 +23,7 @@ fun Editor.toSaved(): HashMap<String, String> {
             "title" to draft.title,
             "notes" to draft.notes,
             "priority" to draft.priority.name,
+            "days" to draft.days.joinToString(",") { it.name },
             "remindDate" to draft.remindFrom.date.toString(),
             "remindTime" to draft.remindFrom.time?.toString(),
             "deadlineDate" to draft.deadline?.date?.toString(),
@@ -55,11 +57,19 @@ private fun parseEditor(saved: Map<String, String>): Editor {
             title = saved.getValue("title"),
             notes = saved.getValue("notes"),
             priority = Priority.valueOf(saved.getValue("priority")),
+            days = saved.days(),
             deadline = saved.due("deadline"),
             repeat = saved.repeat(),
         )
     return Editor(saved["id"], draft, saved.getValue("showErrors").toBoolean())
 }
+
+private fun Map<String, String>.days(): Set<DayOfWeek> =
+    getValue("days")
+        .split(",")
+        .filter { it.isNotEmpty() }
+        .map(DayOfWeek::valueOf)
+        .toSet()
 
 private fun Map<String, String>.due(prefix: String): DueDate? {
     val date = get("${prefix}Date") ?: return null

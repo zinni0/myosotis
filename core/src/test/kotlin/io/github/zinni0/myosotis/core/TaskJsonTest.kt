@@ -15,7 +15,7 @@ class TaskJsonTest {
         task(
             remindFrom = due("2026-03-01"),
             deadline = due("2026-03-31", "18:30"),
-            priority = Priority.HIGH,
+            priority = Priority.MUST,
             repeat = Repeat(2, RepeatUnit.MONTHS, RepeatBasis.COMPLETION),
         ).copy(
             notes = "Zeile 1\nZeile \"2\"",
@@ -43,7 +43,7 @@ class TaskJsonTest {
 
         listOf(
             "\"version\": 1",
-            "\"priority\": \"high\"",
+            "\"priority\": 5",
             "\"time\": \"18:30\"",
             "\"basis\": \"completion\"",
             "\"field\": \"deadline\"",
@@ -60,9 +60,24 @@ class TaskJsonTest {
     fun `missing optional fields get defaults`() {
         val read = TaskJson.decode(document("{$minimal}")).single()
 
-        assertEquals(Priority.MEDIUM, read.priority)
+        assertEquals(Priority.NORMAL, read.priority)
         assertEquals("", read.notes)
         assertEquals(emptyList<Postponement>(), read.postponements)
+    }
+
+    @Test
+    fun `former priority names stay readable`() {
+        val read = { value: String ->
+            TaskJson.decode(document("""{$minimal, "priority": $value}""")).single().priority
+        }
+
+        assertEquals(Priority.MUST, read("\"high\""))
+        assertEquals(Priority.NORMAL, read("\"medium\""))
+        assertEquals(Priority.LATER, read("\"low\""))
+        assertEquals(Priority.SOMEDAY, read("1"))
+        listOf("0", "6", "\"urgent\"", "\"5\"", "{}").forEach {
+            assertThrows(SerializationException::class.java, { read(it) }, it)
+        }
     }
 
     @Test

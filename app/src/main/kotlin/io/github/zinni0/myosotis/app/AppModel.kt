@@ -1,16 +1,22 @@
 package io.github.zinni0.myosotis.app
 
 import io.github.zinni0.myosotis.app.reminders.ReminderScheduling
+import io.github.zinni0.myosotis.core.DigestTimes
 import io.github.zinni0.myosotis.core.Task
+import io.github.zinni0.myosotis.core.daysOpen
+import io.github.zinni0.myosotis.core.isOpen
+import io.github.zinni0.myosotis.core.isOverdue
 import io.github.zinni0.myosotis.core.postponementCount
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 
-enum class Problem { UNREADABLE, SAVE_FAILED }
+enum class Problem { UNREADABLE, SAVE_FAILED, DIGEST_TIMES }
 
 /** [id] ist `null` bei einer neuen Aufgabe. */
 data class Editor(
@@ -36,7 +42,18 @@ data class UiState(
     val editor: Editor? = null,
     val weeks: Int = DEFAULT_WEEKS,
     val now: Instant = Instant.EPOCH,
+    val digestTimes: DigestTimes = DigestTimes(),
+    val today: LocalDate = LocalDate.MIN,
+    val time: LocalTime = LocalTime.MIN,
 ) {
+    val openTasks: List<Task> get() = tasks.filterNot { it.isDone }
+    val doneTasks: List<Task> get() = tasks.filter { it.isDone }
+
+    fun isOverdue(task: Task): Boolean = task.isOverdue(today.atTime(time))
+
+    /** Erledigtes liegt nicht mehr. */
+    fun daysOpen(task: Task): Int = if (task.isOpen) task.daysOpen(today) else 0
+
     fun postponements(task: Task): Int = task.postponementCount(weeks, now)
 }
 
@@ -48,9 +65,12 @@ class AppModel(
     private val reminders: ReminderScheduling,
     private val setting: WeeksSetting,
     private val memory: EditorMemory,
+    private val digest: DigestSetting,
 ) {
     private val mutableState =
-        MutableStateFlow(UiState(editor = memory.editor, weeks = setting.weeks ?: DEFAULT_WEEKS))
+        MutableStateFlow(
+            UiState(editor = memory.editor, weeks = setting.weeks ?: DEFAULT_WEEKS, digestTimes = digest.times),
+        )
     val state: StateFlow<UiState> = mutableState.asStateFlow()
 
     fun refresh() {
@@ -60,6 +80,16 @@ class AppModel(
     fun selectWeeks(weeks: Int) {
         setting.weeks = weeks
         mutableState.update { it.copy(weeks = weeks) }
+    }
+
+    fun selectDigestTimes(times: DigestTimes) {
+        if (!times.isValid) {
+            mutableState.update { it.copy(problem = Problem.DIGEST_TIMES) }
+            return
+        }
+        digest.times = times
+        mutableState.update { it.copy(digestTimes = times) }
+        refresh()
     }
 
     fun add() = open(Editor(null, newDraft(now().atZone(zone()).toLocalDate())))
@@ -115,12 +145,27 @@ class AppModel(
     private fun show(result: StoreResult): Boolean {
         mutableState.update {
             when (result) {
-                is StoreResult.Success -> it.copy(tasks = result.tasks.visible(), problem = null, now = now())
+                is StoreResult.Success -> {
+                    val time = now()
+                    val local = time.atZone(zone()).toLocalDateTime()
+                    val today = local.toLocalDate()
+                    it.copy(
+                        tasks = result.tasks.visible(today),
+                        problem = null,
+                        now = time,
+                        today = today,
+                        time = local.toLocalTime(),
+                    )
+                }
 
                 // Der Editor bleibt offen, ein Lesefehler kann vorübergehend sein.
-                StoreResult.Unreadable -> it.copy(tasks = emptyList(), problem = Problem.UNREADABLE)
+                StoreResult.Unreadable -> {
+                    it.copy(tasks = emptyList(), problem = Problem.UNREADABLE)
+                }
 
-                StoreResult.SaveFailed -> it.copy(problem = Problem.SAVE_FAILED)
+                StoreResult.SaveFailed -> {
+                    it.copy(problem = Problem.SAVE_FAILED)
+                }
             }
         }
         return result is StoreResult.Success

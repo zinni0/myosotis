@@ -25,7 +25,7 @@ internal object SampleData {
             Task(
                 id = "1",
                 title = "Bücher zurückgeben",
-                priority = Priority.HIGH,
+                priority = Priority.MUST,
                 remindFrom = DueDate(day),
                 deadline = DueDate(day.plusWeeks(3), LocalTime.of(18, 0)),
                 postponements = listOf(Postponement(updatedAt, PostponedField.DEADLINE, DueDate(day), DueDate(day))),
@@ -40,16 +40,24 @@ internal object SampleData {
                 updatedAt = updatedAt,
             ),
             Task(
+                id = "4",
+                title = "Geburtstagskarte schreiben",
+                priority = Priority.IMPORTANT,
+                remindFrom = DueDate(day.minusWeeks(2)),
+                deadline = DueDate(day),
+                updatedAt = updatedAt,
+            ),
+            Task(
                 id = "3",
                 title = "Paket zur Post bringen",
-                priority = Priority.LOW,
+                priority = Priority.LATER,
                 remindFrom = DueDate(day.minusDays(3)),
                 doneAt = updatedAt,
                 updatedAt = updatedAt,
             ),
         )
 
-    val state = UiState(tasks = tasks, now = updatedAt.plusSeconds(3600))
+    val state = UiState(tasks = tasks, now = updatedAt.plusSeconds(3600), today = day.plusDays(2))
 
     val editor = Editor(id = "2", draft = tasks[1].toDraft())
 }

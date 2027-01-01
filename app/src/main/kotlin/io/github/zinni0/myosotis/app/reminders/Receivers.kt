@@ -13,9 +13,14 @@ class ReminderReceiver : BroadcastReceiver() {
         context: Context,
         intent: Intent,
     ) {
-        val taskId = intent.data?.schemeSpecificPart ?: return
+        val data = intent.data ?: return
         val scheduledAt = Instant.ofEpochMilli(intent.getLongExtra(EXTRA_SCHEDULED_AT, 0))
-        context.reminderScheduling().onAlarm(taskId, scheduledAt, Instant.now())
+        val scheduling = context.reminderScheduling()
+        if (data.scheme == DIGEST_SCHEME) {
+            scheduling.onDigestAlarm(scheduledAt, Instant.now())
+        } else {
+            scheduling.onAlarm(data.schemeSpecificPart, scheduledAt, Instant.now())
+        }
     }
 }
 

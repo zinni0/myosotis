@@ -13,11 +13,18 @@ und in den [Issues](https://github.com/zinni0/myosotis/issues).
 
 ## Die App
 
-- Aufgaben anlegen, bearbeiten, erledigen und löschen, mit Priorität, "Erinnern
-  ab", "Bis spätestens" und Wiederholung.
-- Erinnerungen als Benachrichtigung, Ruhezeit von 22 bis 8 Uhr, auch nach einem
-  Neustart. Dafür Benachrichtigungen erlauben. Manche Hersteller verzögern sie
-  durch Akkusparen (bei Samsung "Schlafende Apps").
+- Aufgaben anlegen, bearbeiten, erledigen und löschen, mit fünf Stufen ("Muss
+  sein" bis "Irgendwann"), "Erinnern ab", "Bis spätestens", Wiederholung und
+  möglichen Wochentagen.
+- Tagesplan als Benachrichtigung, morgens (7 Uhr) was zu tun ist, abends
+  (18 Uhr) was noch offen ist, beide Zeiten einstellbar. Höchstens fünf Aufgaben
+  stehen oben, der Rest folgt unter "Wenn noch Luft ist".
+- Einzeln erinnern nur Aufgaben der Stufe 5 (mehrmals täglich) und Aufgaben mit
+  fester "Erinnern ab"-Uhrzeit (einmal), Ruhezeit von 22 bis 7 Uhr.
+- Erinnerungen kommen auch nach einem Neustart. Dafür Benachrichtigungen
+  erlauben. Manche Hersteller verzögern sie durch Akkusparen (bei Samsung
+  "Schlafende Apps").
+- Verpasstes bleibt offen, zeigt seit wie vielen Tagen und rückt nach oben.
 - Je Aufgabe sichtbar, wie oft sie in den letzten 1 bis 12 Wochen aufgeschoben
   wurde.
 

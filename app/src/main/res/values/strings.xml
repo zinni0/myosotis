@@ -5,7 +5,6 @@
     <string name="edit_task">Aufgabe bearbeiten</string>
     <string name="no_tasks">Noch keine Aufgaben.</string>
     <string name="done">Erledigt</string>
-    <string name="is_done">Erledigt</string>
     <string name="save">Speichern</string>
     <string name="back">Zurück</string>
     <string name="delete">Löschen</string>
@@ -15,9 +14,11 @@
     <string name="title">Titel</string>
     <string name="notes">Notizen</string>
     <string name="priority">Priorität</string>
-    <string name="priority_high">Hoch</string>
-    <string name="priority_medium">Mittel</string>
-    <string name="priority_low">Niedrig</string>
+    <string name="priority_must">Muss sein</string>
+    <string name="priority_important">Wichtig</string>
+    <string name="priority_normal">Normal</string>
+    <string name="priority_later">Kann warten</string>
+    <string name="priority_someday">Irgendwann</string>
     <string name="remind_from">Erinnern ab</string>
     <string name="deadline">Bis spätestens</string>
     <string name="remind_from_value">Erinnern ab %1$s</string>
@@ -44,10 +45,35 @@
     <string name="notifications_off">Benachrichtigungen sind ausgeschaltet, es wird nicht erinnert.</string>
     <string name="exact_alarms_off">Ohne Erlaubnis für exakte Alarme kommen Erinnerungen verspätet.</string>
     <string name="allow">Erlauben</string>
-    <string name="postponements_weeks">Aufschübe, Wochen:</string>
+    <string name="postponements_period">Aufschübe %1$s</string>
     <string name="postponed_count">%1$d× aufgeschoben %2$s</string>
     <plurals name="last_weeks">
         <item quantity="one">in der letzten Woche</item>
         <item quantity="other">in den letzten %1$d Wochen</item>
     </plurals>
+    <string name="days">Mögliche Tage</string>
+    <string name="error_days_missing">Mindestens ein Tag muss möglich sein.</string>
+    <string-array name="weekdays">
+        <item>Mo</item>
+        <item>Di</item>
+        <item>Mi</item>
+        <item>Do</item>
+        <item>Fr</item>
+        <item>Sa</item>
+        <item>So</item>
+    </string-array>
+    <string name="digest_morning">Heute zu tun: %1$d</string>
+    <string name="digest_evening">Noch offen: %1$d</string>
+    <string name="digest_rest">Wenn noch Luft ist:</string>
+    <string name="digest_times">Tagesplan:</string>
+    <string name="morning_at">morgens %1$s</string>
+    <string name="evening_at">abends %1$s</string>
+    <string name="problem_digest_times">Die Uhrzeit am Morgen muss vor der am Abend liegen.</string>
+    <plurals name="open_since">
+        <item quantity="one">seit %1$d Tag offen</item>
+        <item quantity="other">seit %1$d Tagen offen</item>
+    </plurals>
+    <string name="done_section">Erledigt</string>
+    <string name="overdue">Überfällig</string>
+    <string name="level_value">Stufe %1$d · %2$s</string>
 </resources>

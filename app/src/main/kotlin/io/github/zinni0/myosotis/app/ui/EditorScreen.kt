@@ -90,6 +90,8 @@ private fun EditorFields(
     OptionalDueField(R.string.deadline, draft.deadline, draft.remindFrom) { onChange(draft.copy(deadline = it)) }
     // Wird sofort gezeigt, nicht erst beim Speichern.
     if (DraftError.DEADLINE_BEFORE_REMIND_FROM in draft.errors()) ErrorText(DraftError.DEADLINE_BEFORE_REMIND_FROM)
+    DaysChoice(draft.days) { onChange(draft.copy(days = it)) }
+    if (DraftError.DAYS_MISSING in draft.errors()) ErrorText(DraftError.DAYS_MISSING)
     RepeatFields(draft.repeat, DraftError.INTERVAL_INVALID in errors) { onChange(draft.copy(repeat = it)) }
 }
 

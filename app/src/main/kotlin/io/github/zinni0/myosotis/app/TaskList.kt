@@ -2,20 +2,40 @@ package io.github.zinni0.myosotis.app
 
 import io.github.zinni0.myosotis.core.Task
 import io.github.zinni0.myosotis.core.complete
+import io.github.zinni0.myosotis.core.isPossibleOn
+import io.github.zinni0.myosotis.core.needOrder
 import java.time.Duration
 import java.time.Instant
-import java.time.LocalTime
+import java.time.LocalDate
 import java.time.ZoneId
 
 /** So kurz nach einer Erledigung gilt ein weiteres Antippen als versehentlich. */
 private val DOUBLE_TAP = Duration.ofSeconds(5)
 
-/** Gelöschtes bleibt als Markierung in der Datei, wird aber nicht angezeigt. */
-fun List<Task>.visible(): List<Task> =
+/**
+ * Zuerst, was heute dran und möglich ist, nach Handlungsbedarf, dann heute Unmögliches,
+ * dann Späteres nach Datum, zuletzt Erledigtes.
+ * Gelöschtes bleibt als Markierung in der Datei, wird aber nicht angezeigt.
+ */
+fun List<Task>.visible(today: LocalDate): List<Task> =
     filter { it.deletedAt == null }
-        .sortedWith(compareBy<Task> { it.isDone }.thenBy { it.dueSortKey() })
+        .sortedWith(
+            compareBy<Task> { it.group(today) }
+                // Zuletzt Erledigtes zuerst.
+                .thenByDescending { if (it.isDone) it.doneAt else null }
+                .thenBy { if (it.group(today) == Group.LATER) it.remindFrom.date else LocalDate.MIN }
+                .then(needOrder(today)),
+        )
 
-private fun Task.dueSortKey() = (deadline ?: remindFrom).let { it.date.atTime(it.time ?: LocalTime.MAX) }
+private enum class Group { DUE, NOT_TODAY, LATER, DONE }
+
+private fun Task.group(today: LocalDate) =
+    when {
+        isDone -> Group.DONE
+        remindFrom.date > today -> Group.LATER
+        !isPossibleOn(today) -> Group.NOT_TODAY
+        else -> Group.DUE
+    }
 
 fun List<Task>.complete(
     id: String,

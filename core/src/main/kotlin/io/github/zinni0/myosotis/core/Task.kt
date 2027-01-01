@@ -1,25 +1,31 @@
-@file:UseSerializers(InstantSerializer::class, LocalDateSerializer::class, LocalTimeSerializer::class)
+@file:UseSerializers(
+    InstantSerializer::class,
+    LocalDateSerializer::class,
+    LocalTimeSerializer::class,
+    DayOfWeekSerializer::class,
+)
 
 package io.github.zinni0.myosotis.core
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
 
-@Serializable
-enum class Priority {
-    @SerialName("high")
-    HIGH,
-
-    @SerialName("medium")
-    MEDIUM,
-
-    @SerialName("low")
-    LOW,
+/** Wie hartnäckig erinnert werden soll, [level] 5 ist die höchste Stufe. */
+@Serializable(with = PrioritySerializer::class)
+enum class Priority(
+    val level: Int,
+) {
+    MUST(5),
+    IMPORTANT(4),
+    NORMAL(3),
+    LATER(2),
+    SOMEDAY(1),
 }
 
 /** Datum in Ortszeit, die Uhrzeit ist freiwillig. */
@@ -93,7 +99,9 @@ data class Task(
     val id: String = UUID.randomUUID().toString(),
     val title: String,
     val notes: String = "",
-    val priority: Priority = Priority.MEDIUM,
+    val priority: Priority = Priority.NORMAL,
+    /** Wochentage, an denen die Aufgabe möglich ist, ohne Angabe alle. */
+    val days: Set<DayOfWeek> = emptySet(),
     val remindFrom: DueDate,
     val deadline: DueDate? = null,
     val repeat: Repeat? = null,

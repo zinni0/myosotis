@@ -12,7 +12,7 @@ internal fun due(
 internal fun task(
     remindFrom: DueDate = due("2026-03-01"),
     deadline: DueDate? = null,
-    priority: Priority = Priority.MEDIUM,
+    priority: Priority = Priority.NORMAL,
     repeat: Repeat? = null,
 ) = Task(
     id = "1",
