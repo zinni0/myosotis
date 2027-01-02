@@ -1,6 +1,6 @@
 package io.github.zinni0.myosotis.core
 
-import java.io.IOException
+import java.nio.file.Path
 import java.time.ZoneId
 
 /** Wie oft bei zwischenzeitlicher Änderung der Datei neu angesetzt wird. */
@@ -15,13 +15,13 @@ interface LocalTasks {
 }
 
 /**
- * Gleicht die lokalen Aufgaben mit der verschlüsselten Datei ab. [base] hält den letzten
- * gemeinsamen Stand und darf nur zu diesem entfernten Speicher gehören.
+ * Gleicht die lokalen Aufgaben mit der verschlüsselten Datei ab. In [directory] liegt je Repo
+ * der letzte gemeinsame Stand.
  */
 class Sync(
     private val remote: RemoteStore,
     private val local: LocalTasks,
-    private val base: TaskStore,
+    private val directory: Path,
     private val zone: ZoneId,
 ) {
     /** Wirft [SyncException]. Löschen muss [password] der Aufrufer. */
@@ -32,17 +32,24 @@ class Sync(
 
     /** `false`, wenn die Datei inzwischen geändert wurde. */
     private fun attempt(password: CharArray): Boolean {
-        val ancestor = loadBase()
         val mine = local.read()
         val file = remote.read()
         val theirs = file?.let { open(it.content, password) }
+        val state = CommonState(directory, remote.id())
+        val ancestor = state.load(file?.content, password)
         val merged = combine(ancestor, mine, theirs.orEmpty())
-        if (merged != theirs && !remote.write(seal(merged, password), file?.revision)) return false
+        var content = file?.content
+        if (content == null || merged != theirs) {
+            content = seal(merged, password)
+            if (!remote.write(content, file?.revision)) return false
+        }
         // Die Reihenfolge übersteht einen Abbruch nach jedem Schritt.
-        saveBase(ancestor + newCommon(ancestor, mine, merged))
+        state.save(ancestor + newCommon(ancestor, mine, merged), content)
         // Was sich seit [mine] lokal geändert hat, bleibt.
         local.update { current -> combine(mine, current, merged) }
-        saveBase(merged)
+        state.save(merged, content)
+        // Erst jetzt, ein vertipptes Token oder Passwort soll nichts löschen.
+        state.removeOthers()
         return true
     }
 
@@ -97,22 +104,5 @@ class Sync(
         // Sonst entstünde eine Datei, die sich nicht wieder holen ließe.
         if (sealed.size > MAX_FILE_BYTES) throw SyncException(SyncFailure.TOO_LARGE)
         return sealed
-    }
-
-    private fun loadBase(): List<Task> =
-        try {
-            base.load()
-        } catch (_: IOException) {
-            throw SyncException(SyncFailure.LOCAL_UNREADABLE)
-        } catch (_: IllegalArgumentException) {
-            throw SyncException(SyncFailure.LOCAL_UNREADABLE)
-        }
-
-    private fun saveBase(tasks: List<Task>) {
-        try {
-            base.save(tasks)
-        } catch (_: IOException) {
-            throw SyncException(SyncFailure.LOCAL_SAVE_FAILED)
-        }
     }
 }

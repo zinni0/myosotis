@@ -6,13 +6,20 @@ internal class FakeRemote : RemoteStore {
     var writes = 0
         private set
     var beforeWrite: () -> Unit = {}
+    var repository = "7"
     private var revision = 0
+
+    fun delete() {
+        content = null
+    }
 
     /** Eine Änderung von anderswo. */
     fun put(value: ByteArray) {
         content = value
         revision++
     }
+
+    override fun id() = repository
 
     override fun read() = content?.let { RemoteFile(it, "$revision") }
 

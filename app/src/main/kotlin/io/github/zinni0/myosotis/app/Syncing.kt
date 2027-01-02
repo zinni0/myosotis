@@ -7,7 +7,6 @@ import io.github.zinni0.myosotis.core.Sync
 import io.github.zinni0.myosotis.core.SyncException
 import io.github.zinni0.myosotis.core.SyncFailure
 import io.github.zinni0.myosotis.core.Task
-import io.github.zinni0.myosotis.core.TaskStore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -19,15 +18,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.IOException
-import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
 import java.time.ZoneId
-import kotlin.io.path.listDirectoryEntries
-
-/** So beginnen die Dateien mit dem letzten gemeinsamen Stand. */
-private const val BASE_PREFIX = "sync-base-"
 
 /** Wie der letzte Abgleich ausging. */
 data class SyncRecord(
@@ -103,27 +96,14 @@ class Syncing(
         local: LocalTasks,
     ): SyncFailure? =
         try {
-            // Mit neuen Zugangsdaten beginnt ein neuer Stand, der alte würde nicht mehr passen.
-            val base = directory.resolve("$BASE_PREFIX${access.id}.json")
-            removeOtherBases(base)
-            Sync(remote(access.token), local, TaskStore(base), zone()).run(access.password)
+            Sync(remote(access.token), local, directory, zone()).run(access.password)
             null
         } catch (e: SyncException) {
             e.failure
-        } catch (_: IOException) {
-            SyncFailure.LOCAL_SAVE_FAILED
         } catch (_: RuntimeException) {
             // Die Meldung wird nicht gezeigt, sie könnte Inhalte nennen.
             SyncFailure.UNEXPECTED
         }
-
-    private fun removeOtherBases(current: Path) {
-        if (!Files.isDirectory(directory)) return
-        directory
-            .listDirectoryEntries("$BASE_PREFIX*")
-            .filter { it.fileName != current.fileName }
-            .forEach(Files::deleteIfExists)
-    }
 
     private fun currentId(): String? {
         val stored = credentials.read() as? StoredCredentials.Available ?: return null

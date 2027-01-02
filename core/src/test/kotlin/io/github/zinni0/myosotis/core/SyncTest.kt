@@ -11,6 +11,8 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlin.io.path.createDirectories
+import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
@@ -31,7 +33,8 @@ class SyncTest {
         var tasks = emptyList<Task>()
         var beforeUpdate: () -> Unit = {}
         var failingUpdate = false
-        val baseFile: Path = directory.resolve("$name.json")
+        val states: Path = directory.resolve(name)
+        val baseFile: Path = states.resolve("sync-base-7.json")
 
         override fun read() = tasks
 
@@ -41,7 +44,7 @@ class SyncTest {
             tasks = change(tasks)
         }
 
-        fun sync() = Sync(remote, this, TaskStore(baseFile), ZoneOffset.UTC).run(password)
+        fun sync() = Sync(remote, this, states, ZoneOffset.UTC).run(password)
 
         fun base() = TaskStore(baseFile).load()
 
@@ -212,7 +215,7 @@ class SyncTest {
                 }
             }
         assertThrows(SyncException::class.java) {
-            Sync(remote, aborting, TaskStore(phone.baseFile), ZoneOffset.UTC).run(PASSWORD)
+            Sync(remote, aborting, phone.states, ZoneOffset.UTC).run(PASSWORD)
         }
 
         phone.delete("pc")
@@ -220,6 +223,74 @@ class SyncTest {
 
         assertNotNull(remoteTasks().single().deletedAt)
         assertNotNull(phone.tasks.single().deletedAt)
+    }
+
+    @Test
+    fun `a file created anew with another password deletes nothing`() {
+        val other = Device("other")
+        phone.tasks = listOf(named("a"), named("b"))
+        phone.sync()
+        other.sync()
+        // Das andere Gerät hat einen alten Stand, in dem "a" gelöscht ist.
+        other.delete("a")
+        other.sync()
+        phone.sync()
+        phone.change("a") { it.copy(deletedAt = null) }
+        phone.sync()
+        remote.delete()
+        val password = "another horse battery".toCharArray()
+        other.password = password
+        other.sync()
+        phone.password = password
+
+        phone.sync()
+
+        assertNull(phone.tasks.first { it.id == "a" }.deletedAt)
+        assertEquals(setOf("a", "b"), phone.tasks.map { it.id }.toSet())
+    }
+
+    @Test
+    fun `a deleted file is filled again without deleting anything`() {
+        phone.tasks = listOf(named("a"))
+        phone.sync()
+        remote.delete()
+
+        phone.sync()
+
+        assertEquals(listOf(named("a")), remoteTasks())
+        assertEquals(listOf(named("a")), phone.tasks)
+    }
+
+    @Test
+    fun `another repository starts without the common state`() {
+        phone.tasks = listOf(named("a"))
+        phone.sync()
+        remote.repository = "8"
+        remote.put(seal(TaskJson.encode(listOf(named("a").copy(deletedAt = LATER, updatedAt = LATER)))))
+
+        phone.sync()
+
+        assertNull(phone.tasks.single().deletedAt)
+        assertEquals(
+            listOf("sync-base-8.json", "sync-base-8.seen"),
+            phone.states
+                .listDirectoryEntries()
+                .map {
+                    "${it.fileName}"
+                }.sorted(),
+        )
+    }
+
+    @Test
+    fun `a failed access removes no common state`() {
+        phone.tasks = listOf(named("a"))
+        phone.sync()
+        remote.repository = "8"
+        phone.password = "wrong horse battery".toCharArray()
+
+        assertEquals(SyncFailure.UNDECRYPTABLE, failure(phone))
+
+        assertEquals(listOf(named("a")), phone.base())
     }
 
     private fun assertUntouched(
@@ -258,6 +329,7 @@ class SyncTest {
 
     @Test
     fun `an unreadable common state stops the sync and stays`() {
+        phone.states.createDirectories()
         phone.baseFile.writeText("kaputt")
 
         assertEquals(SyncFailure.LOCAL_UNREADABLE, failure(phone))

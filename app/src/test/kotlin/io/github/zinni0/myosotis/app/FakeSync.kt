@@ -14,9 +14,12 @@ internal class FakeRemote : RemoteStore {
     var content: ByteArray? = null
     var failure: SyncFailure? = null
     var reads = 0
+    var repository = "7"
 
     /** Läuft beim Lesen, also mitten im Abgleich. */
     var duringRead: () -> Unit = {}
+
+    override fun id() = repository
 
     override fun read(): RemoteFile? {
         reads++

@@ -39,6 +39,9 @@ class RemoteFile(
 
 /** Die verschlüsselte Datei im Daten-Repo. Fehler kommen als [SyncException]. */
 interface RemoteStore {
+    /** Unveränderliche Kennung des Repos, nur Ziffern und Buchstaben. Gilt nach [read]. */
+    fun id(): String
+
     /** `null`, wenn es die Datei noch nicht gibt. */
     fun read(): RemoteFile?
 

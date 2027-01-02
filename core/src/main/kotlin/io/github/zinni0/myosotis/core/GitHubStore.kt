@@ -33,6 +33,10 @@ class GitHubStore(
 ) : RemoteStore {
     private var repository: String? = null
 
+    private var repositoryId: String? = null
+
+    override fun id(): String = repositoryId ?: privateRepository().let { checkNotNull(repositoryId) }
+
     override fun read(): RemoteFile? {
         val response = send("GET", "${privateRepository()}/contents/$DATA_FILE")
         if (response.status == HttpURLConnection.HTTP_NOT_FOUND) return null
@@ -78,8 +82,11 @@ class GitHubStore(
         if (response.status in setOf(HttpURLConnection.HTTP_NOT_FOUND, HttpURLConnection.HTTP_MOVED_PERM)) {
             throw SyncException(SyncFailure.REPOSITORY_MISSING)
         }
-        val private = (parse(expectOk(response))["private"] as? JsonPrimitive)?.booleanOrNull
+        val found = parse(expectOk(response))
+        val private = (found["private"] as? JsonPrimitive)?.booleanOrNull
         if (private != true) throw SyncException(SyncFailure.REPOSITORY_PUBLIC)
+        val id = (found["id"] as? JsonPrimitive)?.longOrNull ?: throw SyncException(SyncFailure.SERVER)
+        repositoryId = id.toString()
         return path.also { repository = it }
     }
 

@@ -60,11 +60,11 @@ Format, beschädigt), wird nie überschrieben.
 
 - Neues Handy: App installieren, Token und dasselbe Passwort eingeben, die
   Aufgaben kommen zurück.
-- Werden die Zugangsdaten neu eingegeben, beginnt der Abgleich ohne gemerkten
-  Stand: Nichts wird gelöscht, dafür kann etwas, das seit dem letzten Abgleich
-  nur auf einer Seite gelöscht wurde, wieder auftauchen.
+- Ein neues Token für dasselbe Repo ändert am Abgleich nichts. Bei einem anderen
+  Repo wird nichts gelöscht, dafür kann bereits Gelöschtes wieder auftauchen.
 - Neues Passwort: erst `tasks.json` im Daten-Repo löschen, dann auf dem Gerät mit
-  den Aufgaben neu eingeben.
+  den aktuellsten Aufgaben neu eingeben, danach auf den übrigen. Auch dabei wird
+  nichts gelöscht, Gelöschtes kann wieder auftauchen.
 
 ## Entwicklung
 

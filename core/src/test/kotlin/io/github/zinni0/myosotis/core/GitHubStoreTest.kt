@@ -21,7 +21,7 @@ class GitHubStoreTest {
     private val responses =
         mutableMapOf(
             "GET /user" to response(200, """{"login":"wer"}"""),
-            "GET $REPO" to response(200, """{"private":true}"""),
+            "GET $REPO" to response(200, """{"private":true,"id":42}"""),
         )
     private var offline = false
 
@@ -60,6 +60,7 @@ class GitHubStoreTest {
         assertArrayEquals(CONTENT, read.content)
         assertEquals("abc1", read.revision)
         assertEquals(listOf("/user", REPO, FILE), requests.map { it.path })
+        assertEquals("42", store.id())
         assertTrue(requests.all { it.headers["Authorization"] == "Bearer $TOKEN" })
     }
 
@@ -129,7 +130,7 @@ class GitHubStoreTest {
         assertEquals(SyncFailure.REPOSITORY_MISSING, failure { store.read() })
         responses["GET $REPO"] = response(301, "")
         assertEquals(SyncFailure.REPOSITORY_MISSING, failure { store.read() })
-        responses["GET $REPO"] = response(200, """{"private":true}""")
+        responses["GET $REPO"] = response(200, """{"private":true,"id":42}""")
 
         responses["GET $FILE"] = file(size = MAX_FILE_BYTES + 1L)
         assertEquals(SyncFailure.TOO_LARGE, failure { store.read() })

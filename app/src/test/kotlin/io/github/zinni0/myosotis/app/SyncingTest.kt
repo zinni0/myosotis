@@ -59,7 +59,7 @@ class SyncingTest {
 
     private fun add(task: Task) = repository.update { it + task }
 
-    private fun bases() = directory.listDirectoryEntries("sync-base-*")
+    private fun bases() = directory.listDirectoryEntries("sync-base-*").map { "${it.fileName}" }.sorted()
 
     @Test
     fun `nothing happens without credentials`() {
@@ -117,12 +117,30 @@ class SyncingTest {
     }
 
     @Test
-    fun `new credentials start without the old common state`() {
+    fun `a new token for the same repository keeps deletions and reopenings`() {
+        setUp()
+        add(task("1"))
+        add(task("2").copy(doneAt = NOW))
+        sync()
+        // Seit dem letzten Abgleich: lokal gelöscht und wieder geöffnet.
+        repository.update { tasks ->
+            tasks.map { if (it.id == "1") it.copy(deletedAt = NOW) else it.copy(doneAt = null) }
+        }
+        setUp("neu")
+
+        sync()
+
+        assertNotNull(local().first { it.id == "1" }.deletedAt)
+        assertNull(local().first { it.id == "2" }.doneAt)
+        assertEquals(local(), remote.tasks())
+    }
+
+    @Test
+    fun `another repository starts with an empty common state`() {
         setUp()
         add(task())
         sync()
-        val old = bases().single()
-        // Ein anderes Daten-Repo, in dem dieselbe Aufgabe gelöscht ist.
+        remote.repository = "8"
         upload(task().copy(deletedAt = NOW, updatedAt = NOW))
         setUp("anderes")
 
@@ -130,12 +148,25 @@ class SyncingTest {
 
         assertNull(local().single().deletedAt)
         assertNull(remote.tasks().single().deletedAt)
-        assertEquals(1, bases().size)
-        assertEquals(false, old in bases())
+        assertEquals(listOf("sync-base-8.json", "sync-base-8.seen"), bases())
     }
 
     @Test
-    fun `with the same credentials the deletion arrives`() {
+    fun `a mistyped token deletes no common state`() {
+        setUp()
+        add(task())
+        sync()
+        val before = bases()
+        setUp("vertippt")
+        remote.failure = SyncFailure.TOKEN_REJECTED
+
+        sync()
+
+        assertEquals(before, bases())
+    }
+
+    @Test
+    fun `with an unchanged token the deletion arrives`() {
         setUp()
         add(task())
         sync()
