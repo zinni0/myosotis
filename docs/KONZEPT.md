@@ -210,6 +210,17 @@ nach hinten verlegt wird, nicht das kurze Schlummern einer Benachrichtigung.
 Der Verlauf bleibt bei wiederkehrenden Aufgaben über die Wiederholungen
 erhalten.
 
+## Verteilung
+Über GitHub Releases, installiert und aktualisiert mit Obtainium, kein Play
+Store. Es gibt eine App: Betas (`vX.Y.Z-beta.N` aus `develop`) erscheinen als
+Pre-release, finale Versionen (`vX.Y.Z` aus `main`) als Release.
+
+- Der Signaturschlüssel liegt außerhalb des Repos, für CI in GitHub-Secrets.
+  Geht er verloren, geht ein Update nur über Deinstallieren.
+- Unsignierte oder mit dem Debug-Schlüssel signierte APKs werden nie
+  veröffentlicht.
+- Die Versionsnummer folgt aus dem Tag und steigt immer.
+
 ## Entwicklungsumgebung
 Alle Werkzeuge (JDK, Android-SDK, Gradle) stecken in einem Dev Container, der
 mit Podman läuft. Auf dem Rechner selbst wird nichts installiert. CI nutzt

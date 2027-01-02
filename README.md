@@ -52,6 +52,8 @@ dem Rechner werden nur Podman und `make` gebraucht.
 | `make shell` | Shell im Container öffnen |
 | `make pair PAIR_ADDR=IP:PORT` | Handy einmalig per WLAN koppeln |
 | `make install PHONE_ADDR=IP:PORT` | Debug-APK bauen und aufs Handy installieren |
+| `make keystore KEYSTORE=/pfad` | Release-Schlüssel erzeugen, siehe [Releases](#releases) |
+| `make release-apk TAG=vX.Y.Z KEYSTORE=/pfad` | Signierte APK nach `build/release/` bauen |
 
 Die Befehle funktionieren auf dem Host, in einer Toolbx und im Dev Container.
 Beim ersten Bauen des Images werden die
@@ -84,6 +86,67 @@ Podman eintragen, dann "Reopen in Container" wählen:
 ```json
 "dev.containers.dockerPath": "podman"
 ```
+
+## Releases
+
+Signierte APKs erscheinen unter
+[Releases](https://github.com/zinni0/myosotis/releases). Es ist eine App, der
+Tag bestimmt die Art:
+
+| Tag | Branch | Ergebnis |
+|---|---|---|
+| `vX.Y.Z-beta.N` | `develop` | Pre-release |
+| `vX.Y.Z` | `main` | Release |
+
+`versionName` ist der Tag ohne `v`, `versionCode` ist
+`MAJOR*1000000 + MINOR*10000 + PATCH*100 + N`, bei finalen Versionen mit
+N = 99. MINOR und PATCH reichen bis 99, N von 1 bis 98.
+
+### Schlüssel einrichten (einmalig)
+
+1. Schlüssel außerhalb des Repos erzeugen, auf dem Rechner selbst und nicht im
+   Dev Container: Dort geht die Datei beim Neubau des Containers verloren. Das
+   Passwort wird abgefragt, eine vorhandene Datei wird nie überschrieben.
+
+   ```sh
+   mkdir -p -m 700 "$HOME/myosotis-schluessel"
+   make keystore KEYSTORE="$HOME/myosotis-schluessel/release.p12"
+   ```
+
+2. Die beiden angezeigten `gh secret set`-Befehle im Repo ausführen. Die
+   Secrets heißen `RELEASE_KEYSTORE_BASE64` und `RELEASE_KEYSTORE_PASSWORD`.
+3. Datei und Passwort sichern, etwa im Passwortmanager und auf einem zweiten
+   Datenträger. Aus den GitHub-Secrets lässt sich beides nicht zurückholen.
+   Ohne sie gibt es keine Updates mehr, nur eine Neuinstallation.
+
+### Release erstellen
+
+Der Tag muss auf einem Stand des Branches selbst liegen (etwa dem Merge eines
+Pull Requests). Ein neuer Tag muss neuer sein als alle vorhandenen `v*`-Tags.
+Ein versehentlich zu hoher Tag blockiert deshalb alle folgenden, bis er lokal
+und auf GitHub gelöscht ist.
+
+```sh
+git switch develop && git pull
+git tag v0.1.0-beta.1
+git push origin v0.1.0-beta.1
+```
+
+Ein finales Release `vX.Y.Z` erst taggen, nachdem `develop` nach `main` gemergt
+ist, dann genauso auf `main`. Auf einem Stand ohne den Workflow passiert nichts,
+auch ohne Meldung. Der Workflow
+`release` prüft Tag und Branch, führt `make check` aus, baut und signiert die
+APK, prüft die Signatur und veröffentlicht sie.
+
+### Auf dem Handy mit Obtainium
+
+In [Obtainium](https://github.com/ImranR98/Obtainium) die App mit der Adresse
+`https://github.com/zinni0/myosotis` hinzufügen. Wer auch Betas will, schaltet
+"Include prereleases" ein.
+
+**Umstieg von der Debug-App** (`make install`): Das Release ist anders
+signiert. Die Debug-App muss vorher deinstalliert werden, **dabei gehen alle
+lokalen Daten verloren**. Auch der Rückweg verlangt das Deinstallieren.
 
 ## Lizenz
 
