@@ -18,22 +18,23 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.zinni0.myosotis.app.CredentialEntry
 import io.github.zinni0.myosotis.app.CredentialProblem
 import io.github.zinni0.myosotis.app.MIN_PASSWORD_LENGTH
 import io.github.zinni0.myosotis.app.R
 import io.github.zinni0.myosotis.app.SyncSetup
-import kotlinx.coroutines.launch
 
 class SyncActions(
     val load: suspend () -> Unit = {},
-    val setUp: suspend (token: String, password: String, repeated: String) -> CredentialProblem? = { _, _, _ -> null },
+    val enter: () -> Unit = {},
+    val cancel: () -> Unit = {},
+    val setUp: (token: String, password: String, repeated: String) -> Unit = { _, _, _ -> },
     val remove: () -> Unit = {},
 )
 
@@ -41,22 +42,22 @@ class SyncActions(
 @Composable
 fun SyncSettings(
     setup: SyncSetup?,
+    entry: CredentialEntry?,
     actions: SyncActions,
 ) {
-    var entering by rememberSaveable { mutableStateOf(false) }
     var removing by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { actions.load() }
     if (setup == null) return
     SyncStatus(setup)
     FlowRow {
-        TextButton(onClick = { entering = true }) {
+        TextButton(onClick = actions.enter) {
             Text(stringResource(if (setup == SyncSetup.NONE) R.string.sync_set_up else R.string.sync_enter_again))
         }
         if (setup != SyncSetup.NONE) {
             TextButton(onClick = { removing = true }) { Text(stringResource(R.string.sync_remove)) }
         }
     }
-    if (entering) CredentialsDialog(actions.setUp) { entering = false }
+    entry?.let { CredentialsDialog(it, actions) }
     if (removing) {
         RemoveDialog(onClose = { removing = false }) {
             removing = false
@@ -94,33 +95,26 @@ private fun RemoveDialog(
 /** Die Eingaben leben nur, solange der Dialog offen ist, und werden nicht mit dem Zustand gespeichert. */
 @Composable
 private fun CredentialsDialog(
-    onSave: suspend (String, String, String) -> CredentialProblem?,
-    onClose: () -> Unit,
+    entry: CredentialEntry,
+    actions: SyncActions,
 ) {
     val token = remember { TextFieldState() }
     val password = remember { TextFieldState() }
     val repeated = remember { TextFieldState() }
-    var problem by remember { mutableStateOf<CredentialProblem?>(null) }
-    var saving by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     val save: () -> Unit = {
-        saving = true
-        scope.launch {
-            problem = onSave(token.text.toString(), password.text.toString(), repeated.text.toString())
-            saving = false
-            if (problem == null) onClose()
-        }
+        actions.setUp(token.text.toString(), password.text.toString(), repeated.text.toString())
     }
     AlertDialog(
-        // Während des Speicherns bliebe sonst eine Fehlermeldung ungesehen.
-        onDismissRequest = { if (!saving) onClose() },
+        onDismissRequest = actions.cancel,
         title = { Text(stringResource(R.string.sync_title)) },
-        confirmButton = { TextButton(onClick = save, enabled = !saving) { Text(stringResource(R.string.save)) } },
-        dismissButton = { TextButton(onClick = onClose, enabled = !saving) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { TextButton(onClick = save, enabled = !entry.saving) { Text(stringResource(R.string.save)) } },
+        dismissButton = {
+            TextButton(onClick = actions.cancel, enabled = !entry.saving) { Text(stringResource(R.string.cancel)) }
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Außerhalb des scrollbaren Teils, damit die Meldung immer zu sehen ist.
-                CredentialError(problem)
+                CredentialError(entry.problem)
                 Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                     SecretField(token, R.string.sync_token)
                     SecretField(password, R.string.sync_password)
@@ -177,6 +171,6 @@ private fun CredentialError(problem: CredentialProblem?) {
 @Composable
 private fun SyncSettingsPreview() {
     MyosotisTheme {
-        Column { SyncSettings(SyncSetup.UNREADABLE, SyncActions()) }
+        Column { SyncSettings(SyncSetup.UNREADABLE, null, SyncActions()) }
     }
 }

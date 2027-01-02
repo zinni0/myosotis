@@ -177,6 +177,28 @@ class AppModelTest {
         }
 
     @Test
+    fun `the outcome of saving stays when the screen is rebuilt`() =
+        runBlocking {
+            val password = "p".repeat(MIN_PASSWORD_LENGTH)
+            model.enterCredentials()
+            box.gate = CountDownLatch(1)
+            val save = model.setUpSync("token", password, password)
+            assertEquals(CredentialEntry(saving = true), state.credentialEntry)
+            model.cancelCredentials()
+            assertNotNull(state.credentialEntry)
+            box.broken = true
+            box.gate?.countDown()
+            save.await()
+
+            model.enterCredentials()
+            assertEquals(CredentialEntry(problem = CredentialProblem.SAVE_FAILED), state.credentialEntry)
+
+            box.broken = false
+            model.setUpSync("token", password, password).await()
+            assertNull(state.credentialEntry)
+        }
+
+    @Test
     fun `a task can be added, edited, completed and deleted`() {
         addTask("neu")
         val id = state.tasks.single().id

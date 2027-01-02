@@ -41,7 +41,7 @@ fun SettingsDialog(
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     DigestTimesRow(state.digestTimes, actions.digestTimes)
                     WeeksChoice(state.weeks, actions.weeks)
-                    SyncSettings(state.sync, actions.sync)
+                    SyncSettings(state.sync, state.credentialEntry, actions.sync)
                 }
             }
         },

@@ -31,7 +31,9 @@ fun MyosotisScreen(
                 sync =
                     SyncActions(
                         load = model::loadSync,
-                        setUp = { token, password, repeated -> model.setUpSync(token, password, repeated).await() },
+                        enter = { model.enterCredentials() },
+                        cancel = { model.cancelCredentials() },
+                        setUp = { token, password, repeated -> model.setUpSync(token, password, repeated) },
                         remove = { model.removeSync() },
                     ),
             )

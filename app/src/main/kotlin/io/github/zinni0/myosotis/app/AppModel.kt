@@ -63,6 +63,12 @@ data class Editor(
     val showErrors: Boolean = false,
 )
 
+/** Der offene Dialog für die Zugangsdaten, ohne die Eingaben. */
+data class CredentialEntry(
+    val saving: Boolean = false,
+    val problem: CredentialProblem? = null,
+)
+
 /** Zur Auswahl stehende Zeiträume für die Zahl der Aufschübe. */
 val WEEK_CHOICES = listOf(1, 2, 4, 8, 12)
 
@@ -89,6 +95,8 @@ data class UiState(
     val sync: SyncSetup? = null,
     /** Getrennt von [problem], sonst verschwände etwa die Meldung zur unlesbaren Datei. */
     val syncRemoveFailed: Boolean = false,
+    /** Hier statt im Dialog, damit Drehen während des Speicherns das Ergebnis nicht verliert. */
+    val credentialEntry: CredentialEntry? = null,
 ) {
     val todayList: TodayList get() = todayList(tasks, today.atTime(time), zone)
 
@@ -162,19 +170,30 @@ class AppModel(
     /** Keystore und Ablage blockieren, die Zugriffe darauf laufen deshalb im Hintergrund. */
     suspend fun loadSync() = onSync { showSync() }
 
+    fun enterCredentials() = mutableState.update { it.copy(credentialEntry = it.credentialEntry ?: CredentialEntry()) }
+
+    /** Während des Speicherns bliebe sonst eine Fehlermeldung ungesehen. */
+    fun cancelCredentials() =
+        mutableState.update { if (it.credentialEntry?.saving == true) it else it.copy(credentialEntry = null) }
+
     /** Die Eingaben kommen nie in den Zustand. `null` heißt gespeichert. */
     fun setUpSync(
         token: String,
         password: String,
         repeated: String,
-    ): Deferred<CredentialProblem?> =
-        scope.async {
+    ): Deferred<CredentialProblem?> {
+        mutableState.update { it.copy(credentialEntry = CredentialEntry(saving = true)) }
+        return scope.async {
             onSync {
                 val problem = credentials.save(token, password, repeated)
                 showSync(removeFailed = false.takeIf { problem == null })
+                mutableState.update { state ->
+                    state.copy(credentialEntry = problem?.let { CredentialEntry(problem = it) })
+                }
                 problem
             }
         }
+    }
 
     fun removeSync(): Job = scope.launch { onSync { showSync(removeFailed = !credentials.remove()) } }
 
