@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -29,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -68,9 +66,13 @@ fun TaskRow(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
     ) {
         Row(Modifier.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            CheckCircle(task.title, checked, enabled = !checked || task.canReopen) {
-                if (checked) actions.reopen(task) else actions.done(task.id)
-            }
+            // Erneutes Antippen öffnet Erledigtes wieder.
+            CheckSquare(
+                label = stringResource(if (checked) R.string.reopen_task else R.string.check_task, task.title),
+                checked = checked,
+                enabled = !checked || task.canReopen,
+                onToggle = { if (checked) actions.reopen(task) else actions.done(task.id) },
+            )
             Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
                 Title(task.title, checked)
                 MetaLine(task, state, checked)
@@ -99,35 +101,6 @@ private fun menuEntries(
         if (task.canUndoSkip) undoSkip to { actions.undoSkip(task) } else null,
         add to onAddSubtask,
     )
-}
-
-/** Erneutes Antippen öffnet Erledigtes wieder. */
-@Composable
-private fun CheckCircle(
-    title: String,
-    checked: Boolean,
-    enabled: Boolean,
-    onCheck: () -> Unit,
-) {
-    val label = stringResource(if (checked) R.string.reopen_task else R.string.check_task, title)
-    val accent = MaterialTheme.colorScheme.primary
-    Box(
-        Modifier
-            .size(48.dp)
-            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox) { onCheck() }
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .size(24.dp)
-                .background(if (checked) accent else Color.Transparent, CircleShape)
-                .border(2.dp, accent, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (checked) Text("✓", color = MaterialTheme.colorScheme.onPrimary)
-        }
-    }
 }
 
 @Composable

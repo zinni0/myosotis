@@ -1,12 +1,14 @@
 package io.github.zinni0.myosotis.app.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -19,8 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.zinni0.myosotis.app.R
@@ -41,9 +41,17 @@ fun SubtaskList(
 ) {
     val lines = state.subtaskLines(task)
     val shown = if (expanded) lines else lines.filter { it.state != SubtaskState.AHEAD }
-    Column(Modifier.padding(start = 40.dp, end = 8.dp)) {
-        shown.forEach { SubtaskRow(task.id, it, state, actions) }
-        if (expanded) QuickAdd { actions.addSubtask(task.id, it) }
+    Column(Modifier.padding(start = 48.dp, end = 16.dp)) {
+        if (shown.isNotEmpty() || expanded) {
+            // Abgesetzt in der Farbe des Hintergrunds.
+            val inset = MaterialTheme.colorScheme.background
+            Column(Modifier.fillMaxWidth().background(inset, RoundedCornerShape(12.dp)).padding(end = 8.dp)) {
+                shown.forEach { SubtaskRow(task.id, it, state, actions) }
+                if (expanded) {
+                    Box(Modifier.padding(start = 8.dp, bottom = 8.dp)) { QuickAdd { actions.addSubtask(task.id, it) } }
+                }
+            }
+        }
         if (expanded || shown.size < lines.size) {
             val label =
                 if (expanded) {
@@ -66,17 +74,20 @@ private fun SubtaskRow(
     val checked = line.state == SubtaskState.CHECKED
     val label = stringResource(if (checked) R.string.reopen_task else R.string.check_task, line.subtask.title)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(
+        CheckSquare(
+            label = label,
             checked = checked,
             enabled = checked || line.canCheck,
-            onCheckedChange = {
+            onToggle = {
                 if (checked) {
                     actions.uncheckSubtask(taskId, line.subtask.id)
                 } else {
                     actions.checkSubtask(taskId, line.subtask.id)
                 }
             },
-            modifier = Modifier.semantics { contentDescription = label },
+            size = 18.dp,
+            corner = 6.dp,
+            outline = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Column {
             Text(line.subtask.title)
