@@ -103,14 +103,26 @@ class AppModelTest {
         storage.failing = true
 
         runBlocking { model.removeSync() }
-        assertEquals(Problem.SYNC_REMOVE_FAILED, state.problem)
+        assertTrue(state.syncRemoveFailed)
         assertEquals(SyncSetup.READY, state.sync)
         assertEquals(1, box.keys.size)
 
         storage.failing = false
         runBlocking { model.removeSync() }
-        assertNull(state.problem)
+        assertFalse(state.syncRemoveFailed)
         assertEquals(SyncSetup.NONE, state.sync)
+    }
+
+    @Test
+    fun `a failed removal keeps the hint about an unreadable file`() {
+        directory.resolve("tasks.json").toFile().writeText("kaputt")
+        model.refresh()
+        storage.failing = true
+
+        runBlocking { model.removeSync() }
+
+        assertEquals(Problem.UNREADABLE, state.problem)
+        assertTrue(state.syncRemoveFailed)
     }
 
     @Test

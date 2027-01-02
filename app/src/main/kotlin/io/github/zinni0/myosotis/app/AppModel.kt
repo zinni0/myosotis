@@ -28,7 +28,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 
-enum class Problem { UNREADABLE, SAVE_FAILED, DIGEST_TIMES, SYNC_REMOVE_FAILED }
+enum class Problem { UNREADABLE, SAVE_FAILED, DIGEST_TIMES }
 
 enum class UndoKind { DONE, SKIPPED, CHECKED }
 
@@ -80,6 +80,8 @@ data class UiState(
     val undoOffer: UndoOffer? = null,
     /** `null`, solange noch nicht nachgesehen wurde. */
     val sync: SyncSetup? = null,
+    /** Getrennt von [problem], sonst verschwände etwa die Meldung zur unlesbaren Datei. */
+    val syncRemoveFailed: Boolean = false,
 ) {
     val todayList: TodayList get() = todayList(tasks, today.atTime(time), zone)
 
@@ -155,22 +157,21 @@ class AppModel(
         repeated: String,
     ): CredentialProblem? =
         withContext(Dispatchers.IO) {
-            credentials.save(token, password, repeated).also { showSync() }
+            credentials.save(token, password, repeated).also {
+                showSync(
+                    removeFailed =
+                        false.takeIf { _ ->
+                            it == null
+                        },
+                )
+            }
         }
 
     suspend fun removeSync() = withContext(Dispatchers.IO) { showSync(removeFailed = !credentials.remove()) }
 
-    private fun showSync(removeFailed: Boolean = false) {
+    private fun showSync(removeFailed: Boolean? = null) {
         val setup = credentials.setup()
-        mutableState.update {
-            val problem =
-                if (removeFailed) {
-                    Problem.SYNC_REMOVE_FAILED
-                } else {
-                    it.problem.takeUnless { old -> old == Problem.SYNC_REMOVE_FAILED }
-                }
-            it.copy(sync = setup, problem = problem)
-        }
+        mutableState.update { it.copy(sync = setup, syncRemoveFailed = removeFailed ?: it.syncRemoveFailed) }
     }
 
     fun add() = open(Editor(null, newDraft(now().atZone(zone()).toLocalDate())))

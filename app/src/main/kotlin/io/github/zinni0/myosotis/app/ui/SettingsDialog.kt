@@ -22,8 +22,6 @@ import io.github.zinni0.myosotis.app.R
 import io.github.zinni0.myosotis.app.UiState
 import io.github.zinni0.myosotis.app.WEEK_CHOICES
 
-private val SETTINGS_PROBLEMS = setOf(Problem.DIGEST_TIMES, Problem.SYNC_REMOVE_FAILED)
-
 /** Uhrzeiten des Tagesplans, Zeitraum der Aufschübe und Zugangsdaten für den Abgleich. */
 @Composable
 fun SettingsDialog(
@@ -38,7 +36,8 @@ fun SettingsDialog(
         text = {
             Column {
                 // Außerhalb des scrollbaren Teils, damit die Meldung immer zu sehen ist.
-                if (state.problem in SETTINGS_PROBLEMS) ProblemText(state.problem)
+                if (state.problem == Problem.DIGEST_TIMES) ProblemText(state.problem)
+                if (state.syncRemoveFailed) ErrorText(stringResource(R.string.error_credentials_remove))
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     DigestTimesRow(state.digestTimes, actions.digestTimes)
                     WeeksChoice(state.weeks, actions.weeks)

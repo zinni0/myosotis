@@ -243,7 +243,6 @@ fun ProblemText(problem: Problem?) {
             Problem.UNREADABLE -> R.string.problem_unreadable
             Problem.SAVE_FAILED -> R.string.problem_save_failed
             Problem.DIGEST_TIMES -> R.string.problem_digest_times
-            Problem.SYNC_REMOVE_FAILED -> R.string.error_credentials_remove
         }
     ErrorText(stringResource(text), Modifier.padding(4.dp))
 }
