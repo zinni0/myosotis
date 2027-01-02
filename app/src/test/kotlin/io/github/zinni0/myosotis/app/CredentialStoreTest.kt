@@ -3,6 +3,7 @@ package io.github.zinni0.myosotis.app
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -57,7 +58,7 @@ class CredentialStoreTest {
     @Test
     fun `the stored value does not contain the secrets`() {
         store.save("token", PASSWORD, PASSWORD)
-        val raw = Base64.getDecoder().decode(storage.value).decodeToString()
+        val raw = Base64.getDecoder().decode(storage.value!!.substringAfter(':')).decodeToString()
 
         assertFalse("token" in raw)
         assertFalse(PASSWORD in raw)
@@ -74,11 +75,20 @@ class CredentialStoreTest {
 
     @Test
     fun `unusable stored values ask for a new entry`() {
-        val noLength = box.seal(byteArrayOf(1))!!
-        val wrongLength = box.seal(byteArrayOf(0, 0, 0, 9, 1))!!
+        val alias = "$KEY_PREFIX-test"
+        val noLength = box.seal(alias, byteArrayOf(1))!!
+        val noLengthKey = box.keys.getValue(alias)
+        val wrongLength = box.seal("$alias-2", byteArrayOf(0, 0, 0, 9, 1))!!
         val encoder = Base64.getEncoder()
 
-        listOf("kein Base64 !", "", encoder.encodeToString(noLength), encoder.encodeToString(wrongLength)).forEach {
+        assertEquals(noLengthKey, box.keys.getValue(alias))
+        listOf(
+            "ohne Trenner",
+            "$alias:kein Base64 !",
+            "$alias:",
+            "$alias:${encoder.encodeToString(noLength)}",
+            "$alias-2:${encoder.encodeToString(wrongLength)}",
+        ).forEach {
             storage.value = it
             assertEquals(StoredCredentials.Unreadable, store.read(), it)
         }
@@ -87,9 +97,33 @@ class CredentialStoreTest {
     @Test
     fun `a lost key asks for a new entry`() {
         store.save("token", PASSWORD, PASSWORD)
-        box.key = 0x11
+        box.keys.clear()
 
         assertEquals(SyncSetup.UNREADABLE, store.setup())
+    }
+
+    @Test
+    fun `only the key of the stored value is kept`() {
+        store.save("alt", PASSWORD, PASSWORD)
+        val first = box.keys.keys.single()
+
+        store.save("neu", PASSWORD, PASSWORD)
+
+        assertEquals(storage.value!!.substringBefore(':'), box.keys.keys.single())
+        assertNotEquals(first, box.keys.keys.single())
+        assertEquals("neu", available().token)
+    }
+
+    @Test
+    fun `failed encryption keeps the old credentials`() {
+        store.save("alt", PASSWORD, PASSWORD)
+        box.broken = true
+
+        assertEquals(CredentialProblem.SAVE_FAILED, store.save("neu", PASSWORD, PASSWORD))
+
+        box.broken = false
+        assertEquals("alt", available().token)
+        assertEquals(1, box.keys.size)
     }
 
     @Test

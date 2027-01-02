@@ -3,9 +3,13 @@ package io.github.zinni0.myosotis.app
 import java.nio.ByteBuffer
 import java.text.Normalizer
 import java.util.Base64
+import java.util.UUID
 
 /** Gezählt in Zeichen der NFC-Form, so wie das Passwort auch in den Schlüssel eingeht. */
 const val MIN_PASSWORD_LENGTH = 16
+
+/** So beginnen die Namen aller Schlüssel für die Zugangsdaten. */
+const val KEY_PREFIX = "credentials"
 
 /** Token für das Daten-Repo und Passwort der Verschlüsselung. Bewusst keine `data class` wegen `toString`. */
 class Credentials(
@@ -28,11 +32,21 @@ sealed interface StoredCredentials {
 
 enum class CredentialProblem { TOKEN_MISSING, PASSWORD_TOO_SHORT, PASSWORDS_DIFFER, SAVE_FAILED }
 
-/** Verschlüsselt mit einem Schlüssel, der das Gerät nicht verlässt. `null`, wenn es nicht gelingt. */
+/** Verschlüsselt mit Schlüsseln, die das Gerät nicht verlassen. `null`, wenn es nicht gelingt. */
 interface SecretBox {
-    fun seal(plain: ByteArray): ByteArray?
+    /** Legt dafür den Schlüssel [alias] neu an. */
+    fun seal(
+        alias: String,
+        plain: ByteArray,
+    ): ByteArray?
 
-    fun open(sealed: ByteArray): ByteArray?
+    fun open(
+        alias: String,
+        sealed: ByteArray,
+    ): ByteArray?
+
+    /** Löscht alle Schlüssel mit [KEY_PREFIX] außer [alias]. */
+    fun keepOnly(alias: String?)
 }
 
 /** Ablage für den verschlüsselten Wert. */
@@ -68,7 +82,7 @@ class CredentialStore(
     fun read(): StoredCredentials =
         synchronized(lock) {
             val stored = storage.read() ?: return StoredCredentials.Missing
-            val plain = decode(stored)?.let(box::open) ?: return StoredCredentials.Unreadable
+            val plain = open(stored) ?: return StoredCredentials.Unreadable
             val credentials = unpack(plain)
             plain.fill(0)
             credentials?.let { StoredCredentials.Available(it) } ?: StoredCredentials.Unreadable
@@ -89,14 +103,28 @@ class CredentialStore(
     ): CredentialProblem? {
         credentialProblem(token, password, repeated)?.let { return it }
         val plain = pack(token.trim(), nfc(password))
-        val saved = synchronized(lock) { box.seal(plain)?.let { storage.write(encode(it)) } ?: false }
+        val saved = synchronized(lock) { replace(plain) }
         plain.fill(0)
         return if (saved) null else CredentialProblem.SAVE_FAILED
     }
 
     fun remove(): Boolean = synchronized(lock) { storage.write(null) }
 
-    private fun encode(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)
+    /** Der alte Schlüssel verschwindet erst, wenn der neue Wert geschrieben ist. */
+    private fun replace(plain: ByteArray): Boolean {
+        val previous = storage.read()
+        val alias = "$KEY_PREFIX-${UUID.randomUUID()}"
+        val sealed = box.seal(alias, plain)
+        val saved = sealed != null && storage.write("$alias:${Base64.getEncoder().encodeToString(sealed)}")
+        box.keepOnly(if (saved) alias else previous?.substringBefore(':'))
+        return saved
+    }
+
+    /** Der gespeicherte Wert ist der Name des Schlüssels, ein Doppelpunkt und das Chiffrat. */
+    private fun open(stored: String): ByteArray? {
+        val sealed = decode(stored.substringAfter(':', "")) ?: return null
+        return box.open(stored.substringBefore(':'), sealed)
+    }
 
     private fun decode(text: String): ByteArray? =
         try {

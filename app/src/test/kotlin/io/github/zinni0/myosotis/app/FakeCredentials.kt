@@ -1,16 +1,37 @@
 package io.github.zinni0.myosotis.app
 
-/** Statt des Keystores: umkehrbar verfälscht, mit wechselbarem Schlüssel. */
+/** Statt des Keystores: je Schlüssel umkehrbar verfälscht. */
 class FakeBox : SecretBox {
-    var key = 0x5A
+    val keys = mutableMapOf<String, Int>()
     var broken = false
+    private var created = 0
 
-    override fun seal(plain: ByteArray): ByteArray? = if (broken) null else byteArrayOf(key.toByte()) + flip(plain)
+    override fun seal(
+        alias: String,
+        plain: ByteArray,
+    ): ByteArray? {
+        val key = ++created
+        keys[alias] = key
+        return if (broken) null else byteArrayOf(key.toByte()) + flip(plain, key)
+    }
 
-    override fun open(sealed: ByteArray): ByteArray? =
-        if (broken || sealed.firstOrNull() != key.toByte()) null else flip(sealed.copyOfRange(1, sealed.size))
+    override fun open(
+        alias: String,
+        sealed: ByteArray,
+    ): ByteArray? {
+        val key = keys[alias] ?: return null
+        if (broken || sealed.firstOrNull() != key.toByte()) return null
+        return flip(sealed.copyOfRange(1, sealed.size), key)
+    }
 
-    private fun flip(bytes: ByteArray) = ByteArray(bytes.size) { (bytes[it].toInt() xor key).toByte() }
+    override fun keepOnly(alias: String?) {
+        keys.keys.retainAll { it == alias }
+    }
+
+    private fun flip(
+        bytes: ByteArray,
+        key: Int,
+    ) = ByteArray(bytes.size) { (bytes[it].toInt() xor (0x5A + key)).toByte() }
 }
 
 class FakeStorage : SealedStorage {

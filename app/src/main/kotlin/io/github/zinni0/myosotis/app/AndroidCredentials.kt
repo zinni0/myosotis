@@ -16,7 +16,6 @@ import javax.crypto.spec.GCMParameterSpec
 const val CREDENTIALS_PREFERENCES = "credentials"
 
 private const val KEYSTORE = "AndroidKeyStore"
-private const val KEY_ALIAS = "credentials"
 private const val TRANSFORMATION = "AES/GCM/NoPadding"
 private const val NONCE_BYTES = 12
 private const val TAG_BITS = 128
@@ -35,30 +34,49 @@ fun Context.credentialStore(): CredentialStore {
 
 /** AES-GCM mit einem Schlüssel aus dem Android Keystore, vor dem Chiffrat steht die Nonce. */
 private class KeystoreBox : SecretBox {
-    /** Jedes Speichern bekommt einen neuen Schlüssel, ein unbrauchbar gewordener stört so nicht. */
-    override fun seal(plain: ByteArray): ByteArray? =
+    override fun seal(
+        alias: String,
+        plain: ByteArray,
+    ): ByteArray? =
         guarded {
             val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.ENCRYPT_MODE, newKey())
+            cipher.init(Cipher.ENCRYPT_MODE, newKey(alias))
             cipher.iv + cipher.doFinal(plain)
         }
 
-    override fun open(sealed: ByteArray): ByteArray? {
+    override fun open(
+        alias: String,
+        sealed: ByteArray,
+    ): ByteArray? {
         if (sealed.size < NONCE_BYTES + TAG_BITS / Byte.SIZE_BITS) return null
         return guarded {
-            val keystore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
-            val key = keystore.getKey(KEY_ALIAS, null) as? SecretKey ?: return@guarded null
+            val key = keystore().getKey(alias, null) as? SecretKey ?: return@guarded null
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, sealed, 0, NONCE_BYTES))
             cipher.doFinal(sealed, NONCE_BYTES, sealed.size - NONCE_BYTES)
         }
     }
 
-    private fun newKey(): SecretKey {
+    /** Ein Rest, der sich nicht löschen lässt, fällt beim nächsten Mal an. */
+    override fun keepOnly(alias: String?) {
+        guarded {
+            val keystore = keystore()
+            keystore
+                .aliases()
+                .toList()
+                .filter { it.startsWith(KEY_PREFIX) && it != alias }
+                .forEach(keystore::deleteEntry)
+            null
+        }
+    }
+
+    private fun keystore() = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+
+    private fun newKey(alias: String): SecretKey {
         val purposes = KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
         val spec =
             KeyGenParameterSpec
-                .Builder(KEY_ALIAS, purposes)
+                .Builder(alias, purposes)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setKeySize(256)

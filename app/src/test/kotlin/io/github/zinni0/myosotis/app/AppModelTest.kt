@@ -40,6 +40,7 @@ class AppModelTest {
     private val notifications = FakeNotifications()
 
     private val storage = FakeStorage()
+    private val box = FakeBox()
 
     private val model by lazy { newModel() }
 
@@ -47,7 +48,7 @@ class AppModelTest {
         val repository = TaskRepository(TaskStore(directory.resolve("tasks.json")))
         val reminders =
             ReminderScheduling(repository, alarms, notifications, FakeMemory(), { ZONE }, digestSetting::times)
-        val credentials = CredentialStore(FakeBox(), storage)
+        val credentials = CredentialStore(box, storage)
         return AppModel(repository, { clock }, { ZONE }, reminders, setting, editorMemory, digestSetting, credentials)
     }
 
