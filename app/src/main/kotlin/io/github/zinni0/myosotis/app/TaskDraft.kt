@@ -27,6 +27,8 @@ data class TaskDraft(
     val deadline: DueDate? = null,
     val repeat: RepeatDraft? = null,
     val subtasks: List<SubtaskDraft> = emptyList(),
+    /** Keine Eingabe: die letzte Erledigung, als die Daten gelesen wurden. */
+    val doneAt: Instant? = null,
 )
 
 enum class SubtaskKind { WITH_TASK, OWN_RHYTHM, ONCE }
@@ -66,6 +68,7 @@ fun Task.toDraft() =
         deadline = deadline,
         repeat = repeat?.let { RepeatDraft(it.interval.toString(), it.unit, it.basis) },
         subtasks = subtasks.map { it.toDraft() },
+        doneAt = doneAt,
     )
 
 private fun Subtask.toDraft(): SubtaskDraft {

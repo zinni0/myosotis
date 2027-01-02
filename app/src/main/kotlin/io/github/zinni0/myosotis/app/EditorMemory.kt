@@ -6,6 +6,7 @@ import io.github.zinni0.myosotis.core.RepeatBasis
 import io.github.zinni0.myosotis.core.RepeatUnit
 import java.time.DateTimeException
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -38,6 +39,7 @@ private fun TaskDraft.toSaved(prefix: String): List<Pair<String, String?>> {
             "interval" to repeat?.interval,
             "unit" to repeat?.unit?.name,
             "basis" to repeat?.basis?.name,
+            "doneAt" to doneAt?.toString(),
         )
     val all = values + subtasks.flatMapIndexed { index, subtask -> subtask.toSaved("sub$index.") }
     return all.map { (key, value) -> prefix + key to value }
@@ -97,6 +99,7 @@ private fun parseDraft(saved: Map<String, String>) =
         deadline = saved.due("deadline"),
         repeat = saved.repeat(),
         subtasks = List(saved.getValue("subtasks").toInt()) { saved.subtask("sub$it.") },
+        doneAt = saved["doneAt"]?.let(Instant::parse),
     )
 
 private fun Map<String, String>.days(): Set<DayOfWeek> =

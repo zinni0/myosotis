@@ -41,6 +41,23 @@ class DraftChangesTest {
     }
 
     @Test
+    fun `a completion in between keeps the dates of the next round`() {
+        val current = original.copy(remindFrom = due("2026-03-08"), deadline = due("2026-03-09"), doneAt = NOW)
+
+        val result = saved(original.copy(repeat = RepeatDraft("2")), current)
+
+        assertEquals(current.copy(repeat = RepeatDraft("2")), result)
+    }
+
+    @Test
+    fun `an earlier completion does not take back new dates`() {
+        val done = original.copy(doneAt = NOW)
+        val moved = done.copy(remindFrom = due("2026-03-05"))
+
+        assertEquals(moved, moved.changesOnto(done, done))
+    }
+
+    @Test
     fun `subtasks are combined one by one`() {
         val current = original.copy(subtasks = listOf(subtask("a", "vom PC"), subtask("b"), subtask("c")))
         val draft = original.copy(subtasks = listOf(subtask("a").copy(early = true), subtask("d")))
@@ -73,7 +90,8 @@ class DraftChangesTest {
 
     @Test
     fun `the state at opening survives the end of the process`() {
-        val editor = Editor("1", original.copy(title = "neu"), original = original)
+        val opened = original.copy(doneAt = NOW)
+        val editor = Editor("1", opened.copy(title = "neu"), original = opened)
 
         assertEquals(editor, restoreEditor(editor.toSaved()))
     }

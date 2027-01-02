@@ -11,15 +11,19 @@ fun TaskDraft.changesOnto(
     fun <T> pick(field: TaskDraft.() -> T): T = if (field() == original.field()) current.field() else field()
     // Der Terminstand gehört zusammen wie beim Zusammenführen, sonst entstünden Mischzustände.
     val schedule = pick { Triple(remindFrom, deadline, repeat) }
+    // Eine Erledigung gewinnt: Ihre Daten gehören schon zur nächsten Runde.
+    val done = current.doneAt
+    val completed = done != null && (original.doneAt == null || done > original.doneAt)
     return TaskDraft(
-        remindFrom = schedule.first,
+        remindFrom = if (completed) current.remindFrom else schedule.first,
         title = pick { title },
         notes = pick { notes },
         priority = pick { priority },
         days = pick { days },
-        deadline = schedule.second,
+        deadline = if (completed) current.deadline else schedule.second,
         repeat = schedule.third,
         subtasks = subtaskChanges(original.subtasks, subtasks, current.subtasks),
+        doneAt = done,
     )
 }
 
