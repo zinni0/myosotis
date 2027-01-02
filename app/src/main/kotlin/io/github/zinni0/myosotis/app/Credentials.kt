@@ -53,7 +53,10 @@ interface SecretBox {
 interface SealedStorage {
     fun read(): String?
 
-    /** `null` entfernt den Wert. */
+    /**
+     * `null` entfernt den Wert. `false` heißt nicht dauerhaft geschrieben, [read] kann
+     * dann trotzdem schon den neuen Wert liefern, wie bei `SharedPreferences`.
+     */
     fun write(value: String?): Boolean
 }
 
@@ -108,16 +111,24 @@ class CredentialStore(
         return if (saved) null else CredentialProblem.SAVE_FAILED
     }
 
-    fun remove(): Boolean = synchronized(lock) { storage.write(null) }
+    fun remove(): Boolean = synchronized(lock) { writeOrRestore(null) }
 
     /** Der alte Schlüssel verschwindet erst, wenn der neue Wert geschrieben ist. */
     private fun replace(plain: ByteArray): Boolean {
         val previous = storage.read()
         val alias = "$KEY_PREFIX-${UUID.randomUUID()}"
         val sealed = box.seal(alias, plain)
-        val saved = sealed != null && storage.write("$alias:${Base64.getEncoder().encodeToString(sealed)}")
+        val saved = sealed != null && writeOrRestore("$alias:${Base64.getEncoder().encodeToString(sealed)}")
         box.keepOnly(if (saved) alias else previous?.substringBefore(':'))
         return saved
+    }
+
+    /** Nach einem Fehlschlag zeigt [SealedStorage.read] wieder, was dauerhaft gespeichert ist. */
+    private fun writeOrRestore(value: String?): Boolean {
+        val previous = storage.read()
+        if (storage.write(value)) return true
+        storage.write(previous)
+        return false
     }
 
     /** Der gespeicherte Wert ist der Name des Schlüssels, ein Doppelpunkt und das Chiffrat. */

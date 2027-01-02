@@ -34,15 +34,20 @@ class FakeBox : SecretBox {
     ) = ByteArray(bytes.size) { (bytes[it].toInt() xor (0x5A + key)).toByte() }
 }
 
+/** Wie `SharedPreferences`: Auch ein gescheitertes Schreiben ändert, was [read] liefert. */
 class FakeStorage : SealedStorage {
     var value: String? = null
+
+    /** Was einen Neustart übersteht. */
+    var persisted: String? = null
+        private set
     var failing = false
 
     override fun read() = value
 
     override fun write(value: String?): Boolean {
-        if (failing) return false
         this.value = value
-        return true
+        if (!failing) persisted = value
+        return !failing
     }
 }

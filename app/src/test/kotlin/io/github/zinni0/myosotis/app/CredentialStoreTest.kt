@@ -138,5 +138,18 @@ class CredentialStoreTest {
         assertFalse(store.remove())
     }
 
+    @Test
+    fun `a failed write leaves the old credentials`() {
+        store.save("alt", PASSWORD, PASSWORD)
+        storage.failing = true
+
+        assertEquals(CredentialProblem.SAVE_FAILED, store.save("neu", PASSWORD, PASSWORD))
+        assertEquals(storage.persisted, storage.value)
+        assertEquals("alt", available().token)
+        assertFalse(store.remove())
+        assertEquals(storage.persisted, storage.value)
+        assertEquals(SyncSetup.READY, store.setup())
+    }
+
     private fun problem(password: String) = credentialProblem("token", password, password)
 }
