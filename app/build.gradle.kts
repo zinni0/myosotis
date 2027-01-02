@@ -5,6 +5,11 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Setzt nur der Release-Bau (scripts/release.sh). Im Repo liegt nichts zum Signieren.
+fun environment(name: String) = providers.environmentVariable(name)
+
+val releaseKeystore = environment("MYOSOTIS_KEYSTORE").orNull
+
 android {
     namespace = "io.github.zinni0.myosotis.app"
     // Compose verlangt mindestens 37.1.
@@ -20,8 +25,28 @@ android {
         applicationId = "io.github.zinni0.myosotis"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = environment("MYOSOTIS_VERSION_CODE").orNull?.toInt() ?: 1
+        versionName = environment("MYOSOTIS_VERSION_NAME").orNull ?: "0.1.0"
+    }
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                val password = environment("MYOSOTIS_KEYSTORE_PASSWORD").get()
+                storeFile = file(releaseKeystore)
+                storePassword = password
+                keyAlias = "myosotis"
+                keyPassword = password
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            // Ohne Schlüssel bleibt die APK unsigniert, nie mit dem Debug-Schlüssel signiert.
+            signingConfig = signingConfigs.findByName("release")
+        }
     }
 
     buildFeatures {
