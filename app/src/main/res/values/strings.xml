@@ -87,7 +87,6 @@
     <string name="section_count">%1$s (%2$d)</string>
     <string name="expanded">ausgeklappt</string>
     <string name="collapsed">eingeklappt</string>
-    <string name="nothing_left">Für heute ist nichts mehr offen.</string>
     <string name="check_task">%1$s abhaken</string>
     <string name="reopen_task">%1$s wieder öffnen</string>
     <string name="not_today">Heute nicht</string>

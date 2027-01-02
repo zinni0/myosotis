@@ -154,8 +154,9 @@ private fun TodayContent(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item { Top(state, hints, onSettings) }
-        if (state.problem != Problem.UNREADABLE && list.nothingLeft) {
-            item { Hint(if (state.tasks.isEmpty()) R.string.no_tasks else R.string.nothing_left) }
+        // Dass für heute nichts offen ist, sagt schon die Kachel.
+        if (state.problem != Problem.UNREADABLE && state.tasks.isEmpty()) {
+            item { Hint(R.string.no_tasks) }
         }
         val rows = Rows(this, state, actions)
         rows.section(R.string.overdue, list.overdue)
