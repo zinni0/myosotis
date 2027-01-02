@@ -113,10 +113,11 @@ private fun CredentialsDialog(
         }
     }
     AlertDialog(
-        onDismissRequest = onClose,
+        // Während des Speicherns bliebe sonst eine Fehlermeldung ungesehen.
+        onDismissRequest = { if (!saving) onClose() },
         title = { Text(stringResource(R.string.sync_title)) },
         confirmButton = { TextButton(onClick = save, enabled = !saving) { Text(stringResource(R.string.save)) } },
-        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onClose, enabled = !saving) { Text(stringResource(R.string.cancel)) } },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Außerhalb des scrollbaren Teils, damit die Meldung immer zu sehen ist.
