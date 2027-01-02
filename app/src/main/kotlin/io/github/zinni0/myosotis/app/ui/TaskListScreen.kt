@@ -3,6 +3,7 @@ package io.github.zinni0.myosotis.app.ui
 import android.content.res.Configuration
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -152,11 +153,7 @@ private fun TodayContent(
         contentPadding = LIST_PADDING,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { TodayHeader(state.today, onSettings) }
-        // Bei unlesbarer Datei wäre "Nichts für heute" falsch.
-        if (state.problem != Problem.UNREADABLE) item { SummaryTile(list) }
-        item { ProblemText(state.problem) }
-        item { hints() }
+        item { Top(state, hints, onSettings) }
         if (state.problem != Problem.UNREADABLE && list.nothingLeft) {
             item { Hint(if (state.tasks.isEmpty()) R.string.no_tasks else R.string.nothing_left) }
         }
@@ -166,6 +163,22 @@ private fun TodayContent(
         rows.folded(R.string.rest_section, list.rest, showRest) { showRest = !showRest }
         rows.folded(R.string.later_section, list.later, showLater) { showLater = !showLater }
         rows.folded(R.string.done_section, list.done, showDone, checked = true) { showDone = !showDone }
+    }
+}
+
+/** Ein Eintrag, so entstehen ohne Meldung und Hinweise keine leeren Abstände. */
+@Composable
+private fun Top(
+    state: UiState,
+    hints: @Composable () -> Unit,
+    onSettings: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        TodayHeader(state.today, onSettings)
+        // Bei unlesbarer Datei wäre "Nichts für heute" falsch.
+        if (state.problem != Problem.UNREADABLE) SummaryTile(state.todayList)
+        ProblemText(state.problem)
+        hints()
     }
 }
 

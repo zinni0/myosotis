@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Myosotis</string>
     <string name="add_task">Neue Aufgabe</string>
     <string name="edit_task">Aufgabe bearbeiten</string>
@@ -78,8 +78,9 @@
     <string name="summary_nothing">Nichts für heute</string>
     <string name="summary_nothing_detail">Keine Aufgaben fällig</string>
     <string name="summary_all_done">Alles erledigt</string>
-    <string name="summary_open">noch %1$d offen</string>
-    <string name="summary_open_overdue">noch %1$d offen, %2$d überfällig</string>
+    <!-- "offen" und "überfällig" bleiben bei jeder Zahl gleich. -->
+    <string name="summary_open" tools:ignore="PluralsCandidate">noch %1$d offen</string>
+    <string name="summary_open_overdue" tools:ignore="PluralsCandidate">noch %1$d offen, %2$d überfällig</string>
     <string name="settings">Einstellungen</string>
     <string name="rest_section">Wenn noch Luft ist</string>
     <string name="later_section">Später</string>

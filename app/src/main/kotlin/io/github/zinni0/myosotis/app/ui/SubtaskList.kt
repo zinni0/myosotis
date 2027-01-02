@@ -90,7 +90,7 @@ private fun SubtaskRow(
             outline = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Column {
-            Text(line.subtask.title)
+            Text(line.subtask.title, style = MaterialTheme.typography.bodyMedium)
             val hint = hint(line, state)
             if (hint.isNotEmpty()) {
                 Text(
