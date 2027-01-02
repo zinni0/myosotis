@@ -19,6 +19,11 @@ class ManifestTest {
     }
 
     @Test
+    fun `the app has its own icon`() {
+        assertEquals("@mipmap/ic_launcher", element(MANIFEST, "application").getAttribute("android:icon"))
+    }
+
+    @Test
     fun `the credentials are neither backed up nor transferred`() {
         val application = element(MANIFEST, "application")
         assertEquals("false", application.getAttribute("android:allowBackup"))
