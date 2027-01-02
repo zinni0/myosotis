@@ -11,7 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private val SHAPES = Shapes(medium = RoundedCornerShape(18.dp))
+private val SHAPES = Shapes(medium = RoundedCornerShape(16.dp))
 
 /** Folgt der Einstellung des Systems. */
 @Composable
@@ -20,7 +20,7 @@ fun MyosotisTheme(
     content: @Composable () -> Unit,
 ) {
     val scheme = if (dark) darkColorScheme().with(DARK_PALETTE) else lightColorScheme().with(LIGHT_PALETTE)
-    MaterialTheme(colorScheme = scheme, shapes = SHAPES, content = content)
+    MaterialTheme(colorScheme = scheme, shapes = SHAPES, typography = TYPOGRAPHY, content = content)
 }
 
 private fun ColorScheme.with(palette: Palette): ColorScheme {

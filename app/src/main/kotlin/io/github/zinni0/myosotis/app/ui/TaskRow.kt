@@ -9,8 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -29,23 +28,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.zinni0.myosotis.app.MetaPart
 import io.github.zinni0.myosotis.app.R
 import io.github.zinni0.myosotis.app.UiState
 import io.github.zinni0.myosotis.app.format.formatDue
 import io.github.zinni0.myosotis.app.format.formatShortDate
 import io.github.zinni0.myosotis.app.metaParts
+import io.github.zinni0.myosotis.app.priorityBars
 import io.github.zinni0.myosotis.core.Priority
 import io.github.zinni0.myosotis.core.Task
 import io.github.zinni0.myosotis.core.canReopen
@@ -63,19 +62,23 @@ fun TaskRow(
     var expanded by rememberSaveable { mutableStateOf(false) }
     Card(
         onClick = { actions.edit(task.id) },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().lifted(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
     ) {
-        Row(Modifier.padding(vertical = 4.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            CheckCircle(task.title, checked, enabled = !checked || task.canReopen) {
-                if (checked) actions.reopen(task) else actions.done(task.id)
-            }
+        Row(Modifier.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Erneutes Antippen öffnet Erledigtes wieder.
+            CheckSquare(
+                label = stringResource(if (checked) R.string.reopen_task else R.string.check_task, task.title),
+                checked = checked,
+                enabled = !checked || task.canReopen,
+                onToggle = { if (checked) actions.reopen(task) else actions.done(task.id) },
+            )
             Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
                 Title(task.title, checked)
                 MetaLine(task, state, checked)
             }
             if (!checked) {
-                LevelDots(task.priority)
+                LevelBars(task.priority)
                 RowMenu(task.title, menuEntries(task, state, actions) { expanded = true })
             }
         }
@@ -100,35 +103,6 @@ private fun menuEntries(
     )
 }
 
-/** Erneutes Antippen öffnet Erledigtes wieder. */
-@Composable
-private fun CheckCircle(
-    title: String,
-    checked: Boolean,
-    enabled: Boolean,
-    onCheck: () -> Unit,
-) {
-    val label = stringResource(if (checked) R.string.reopen_task else R.string.check_task, title)
-    val accent = MaterialTheme.colorScheme.primary
-    Box(
-        Modifier
-            .size(48.dp)
-            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox) { onCheck() }
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .size(24.dp)
-                .background(if (checked) accent else Color.Transparent, CircleShape)
-                .border(2.dp, accent, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (checked) Text("✓", color = MaterialTheme.colorScheme.onPrimary)
-        }
-    }
-}
-
 @Composable
 private fun Title(
     title: String,
@@ -136,7 +110,7 @@ private fun Title(
 ) {
     Text(
         title,
-        style = MaterialTheme.typography.titleMedium,
+        style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
         color = if (checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
         textDecoration = if (checked) TextDecoration.LineThrough else null,
         maxLines = 2,
@@ -150,25 +124,21 @@ private fun MetaLine(
     state: UiState,
     checked: Boolean,
 ) {
-    val text = if (checked) AnnotatedString(stringResource(R.string.done_section)) else openMeta(task, state)
+    val parts = if (checked) emptyList() else state.metaParts(task)
+    val overdue = MetaPart.Overdue in parts
+    // "Überfällig" steht schon über dem Abschnitt, hier sagen es Farbe und Stärke.
+    val shown = parts.filter { it != MetaPart.Overdue }.map { metaText(it, state.today) }
+    val text = if (checked) stringResource(R.string.done_section) else shown.joinToString(" · ")
     if (text.isEmpty()) return
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-
-/** Überfälliges zuerst und mit Wort, damit es nicht nur an der Farbe hängt. */
-@Composable
-private fun openMeta(
-    task: Task,
-    state: UiState,
-): AnnotatedString {
-    val overdueStyle = SpanStyle(color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold)
-    val texts = state.metaParts(task).map { it to metaText(it, state.today) }
-    return buildAnnotatedString {
-        texts.forEachIndexed { index, (part, text) ->
-            if (index > 0) append(" · ")
-            if (part == MetaPart.Overdue) withStyle(overdueStyle) { append(text) } else append(text)
-        }
-    }
+    // Vorgelesen wird das Wort trotzdem.
+    val spoken = if (overdue) "${stringResource(R.string.overdue)}, $text" else text
+    Text(
+        text,
+        Modifier.clearAndSetSemantics { this.text = AnnotatedString(spoken) },
+        style = MaterialTheme.typography.bodySmall,
+        fontWeight = if (overdue) FontWeight.SemiBold else null,
+        color = if (overdue) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable
@@ -186,22 +156,23 @@ private fun metaText(
         is MetaPart.Postponed -> stringResource(R.string.postponed_short, part.count)
     }
 
-/** Die Stufe als fünf Punkte, die Zahl der gefüllten sagt sie auch ohne Farbe. */
+/** Die Stufe als fünf Balken. Leere haben einen Rand, so sind sie auch auf Hell zu sehen. */
 @Composable
-private fun LevelDots(priority: Priority) {
+private fun LevelBars(priority: Priority) {
     val label = stringResource(R.string.level_of_five, priority.level, stringResource(priority.label()))
     val accent = MaterialTheme.colorScheme.primary
     Row(
         Modifier.padding(horizontal = 4.dp).semantics { contentDescription = label },
         horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.Bottom,
     ) {
-        Priority.entries.indices.forEach {
-            val filled = it < priority.level
+        priorityBars(priority).forEach {
+            val shape = RoundedCornerShape(2.dp)
             Box(
                 Modifier
-                    .size(6.dp)
-                    .background(if (filled) accent else Color.Transparent, CircleShape)
-                    .border(1.dp, accent, CircleShape),
+                    .size(width = 4.dp, height = it.height.dp)
+                    .background(if (it.filled) accent else Color.Transparent, shape)
+                    .border(1.dp, accent, shape),
             )
         }
     }

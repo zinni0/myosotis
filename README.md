@@ -36,7 +36,8 @@ und in den [Issues](https://github.com/zinni0/myosotis/issues).
   eingeklappt "Wenn noch Luft ist", "Später" und "Erledigt".
 - "Heute nicht" verschiebt nur die laufende Runde auf den nächsten möglichen
   Tag und zählt als Aufschub, die Wiederholung behält ihren Rhythmus.
-- Farben nach dem Vergissmeinnicht, hell oder dunkel wie das System.
+- Farben nach dem Vergissmeinnicht, hell oder dunkel wie das System, dazu ein
+  Zweig als Grafik und App-Icon.
 - Je Aufgabe sichtbar, wie oft sie in den letzten 1 bis 12 Wochen aufgeschoben
   wurde. Zeitraum und Planzeiten stehen in den Einstellungen.
 
@@ -86,7 +87,9 @@ dem Rechner werden nur Podman und `make` gebraucht.
 |---|---|
 | `make check` | Lint, Tests und Build |
 | `make format` | Kotlin-Code formatieren |
+| `make icon` | Zweig und App-Icon aus `scripts/icon.py` neu erzeugen |
 | `make shell` | Shell im Container öffnen |
+| `make emulator` | Debug-APK bauen und im [Emulator](#emulator) installieren |
 | `make pair PAIR_ADDR=IP:PORT` | Handy einmalig per WLAN koppeln |
 | `make install PHONE_ADDR=IP:PORT` | Debug-APK bauen und aufs Handy installieren |
 | `make keystore KEYSTORE=/pfad` | Release-Schlüssel erzeugen, siehe [Releases](#releases) |
@@ -116,6 +119,20 @@ Die Oberfläche lässt sich ohne Handy ansehen: in Android Studio
 eine Datei unter `app/src/main/kotlin/io/github/zinni0/myosotis/app/ui/` öffnen
 (etwa `TaskListScreen.kt`) und auf "Split" oder "Design" umschalten (Compose
 Preview).
+
+### Emulator
+
+`make emulator` startet den Podman-Container `myosotis-emulator` und installiert
+die Debug-APK darin, vorhandene App-Daten bleiben. Vorausgesetzt werden:
+
+- das lokale Image `localhost/myosotis-emulator` mit Android-Emulator, dem
+  System-Image `system-images;android-36;google_apis;x86_64` und den dafür
+  nötigen Bibliotheken. Ein Containerfile dafür liegt noch nicht im Repo.
+- KVM (`/dev/kvm`), eine Grafikkarte (`/dev/dri`) und eine grafische Sitzung mit
+  X11 oder XWayland (`DISPLAY`, `XAUTHORITY`).
+
+Das virtuelle Gerät liegt im Volume `myosotis-emulator-avd`. Nach einem Neustart
+des Rechners legt der Befehl den Container neu an, das Volume bleibt.
 
 Für VS Code mit der Erweiterung "Dev Containers" in den Benutzereinstellungen
 Podman eintragen, dann "Reopen in Container" wählen:
@@ -188,3 +205,6 @@ lokalen Daten verloren**. Auch der Rückweg verlangt das Deinstallieren.
 ## Lizenz
 
 [Apache 2.0](LICENSE), Copyright 2026 zinni0
+
+Die Schrift [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope)
+steht unter der [SIL Open Font License 1.1](app/src/main/assets/licenses/Manrope-OFL.txt).
