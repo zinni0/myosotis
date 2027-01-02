@@ -2,7 +2,6 @@ package io.github.zinni0.myosotis.core
 
 import java.io.IOException
 import java.nio.file.Files
-import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import kotlin.io.path.listDirectoryEntries
 
@@ -10,72 +9,43 @@ import kotlin.io.path.listDirectoryEntries
 private const val PREFIX = "sync-base-"
 
 /**
- * Der letzte gemeinsame Stand mit dem Repo [repository], unabhängig vom Token. Daneben liegt die
- * zuletzt gesehene verschlüsselte Datei: Lässt sie sich nicht mit dem heutigen Passwort öffnen,
- * wurde die Datei mit einem neuen neu angelegt, und der Stand gehört nicht mehr dazu.
+ * Der letzte gemeinsame Stand mit dem Repo [repository], unabhängig vom Token. Er gehört zu der
+ * Datei, deren Kennung er trägt. Wurde sie neu angelegt, etwa für ein neues Passwort, gilt er nicht.
  */
 internal class CommonState(
     private val directory: Path,
     repository: String,
 ) {
-    private val tasksFile = directory.resolve("$PREFIX$repository.json")
-    private val seenFile = directory.resolve("$PREFIX$repository.seen")
+    private val file = directory.resolve("$PREFIX$repository.json")
+    private val store = TaskStore(file)
 
-    /** Leer ohne passenden Stand, [content] ist die Datei im Repo. */
-    fun load(
-        content: ByteArray?,
-        password: CharArray,
-    ): List<Task> {
-        val tasks = loadTasks()
-        return if (content != null && matches(content, password)) tasks else emptyList()
+    /** Leer ohne passenden Stand, [fileId] ist die Kennung der Datei im Repo. */
+    fun load(fileId: String?): List<Task> {
+        val state =
+            try {
+                store.loadFile()
+            } catch (_: IOException) {
+                throw SyncException(SyncFailure.BASE_DAMAGED)
+            } catch (_: IllegalArgumentException) {
+                throw SyncException(SyncFailure.BASE_DAMAGED)
+            }
+        return if (fileId != null && state.fileId == fileId) state.tasks else emptyList()
     }
 
+    /** Stand und Kennung in einem Schritt. */
     fun save(
         tasks: List<Task>,
-        content: ByteArray,
+        fileId: String,
     ) {
         try {
-            // Erst der Stand: Bricht es dazwischen ab, gilt höchstens zu wenig als gemeinsam.
-            TaskStore(tasksFile).save(tasks)
-            Files.write(seenFile, content)
+            store.save(tasks, fileId)
         } catch (_: IOException) {
             throw SyncException(SyncFailure.LOCAL_SAVE_FAILED)
         }
     }
 
     /** Stände anderer Repos. Ein Rest, der sich nicht löschen lässt, fällt beim nächsten Mal an. */
-    fun removeOthers() = remove(directory) { it != tasksFile.fileName && it != seenFile.fileName }
-
-    private fun loadTasks(): List<Task> =
-        try {
-            TaskStore(tasksFile).load()
-        } catch (_: IOException) {
-            throw SyncException(SyncFailure.BASE_DAMAGED)
-        } catch (_: IllegalArgumentException) {
-            throw SyncException(SyncFailure.BASE_DAMAGED)
-        }
-
-    private fun matches(
-        content: ByteArray,
-        password: CharArray,
-    ): Boolean {
-        val seen =
-            try {
-                Files.readAllBytes(seenFile)
-            } catch (_: NoSuchFileException) {
-                return false
-            } catch (_: IOException) {
-                throw SyncException(SyncFailure.BASE_DAMAGED)
-            }
-        // Meist unverändert, dann muss nicht entschlüsselt werden.
-        if (seen.contentEquals(content)) return true
-        return try {
-            TaskCipher.decrypt(seen, password).fill(0)
-            true
-        } catch (_: TaskCipherException) {
-            false
-        }
-    }
+    fun removeOthers() = remove(directory) { it != file.fileName }
 
     companion object {
         fun remove(

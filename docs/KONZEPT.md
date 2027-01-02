@@ -59,8 +59,8 @@ ist, damit nach einem Abbruch nichts verloren geht.
 - Eine Datei, die sich nicht lesen lässt (falsches Passwort, neueres Format,
   beschädigt), wird nie überschrieben, lokal wie im Daten-Repo.
 - Der gemeinsame Stand gehört zum Daten-Repo (dessen id), nicht zum Token. Bei
-  einem anderen Repo, einer fehlenden `tasks.json` oder einer mit neuem Passwort
-  neu angelegten beginnt er leer und führt zu keinen Löschungen. Stände anderer
+  einem anderen Repo, einer fehlenden oder neu angelegten `tasks.json` (erkennbar
+  an der zufälligen Kennung `fileId` im verschlüsselten Inhalt) beginnt er leer und führt zu keinen Löschungen. Stände anderer
   Repos werden erst nach einem gelungenen Abgleich entfernt.
 
 Vorgaben für den Abgleich:

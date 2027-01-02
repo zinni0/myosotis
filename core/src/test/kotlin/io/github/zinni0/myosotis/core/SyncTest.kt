@@ -3,6 +3,7 @@ package io.github.zinni0.myosotis.core
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -61,6 +62,11 @@ class SyncTest {
     private fun named(id: String) = task().copy(id = id, title = id)
 
     private fun remoteTasks() = TaskJson.decode(TaskCipher.decrypt(remote.content!!, PASSWORD).decodeToString())
+
+    private fun fileId() = TaskJson.decodeFile(TaskCipher.decrypt(remote.content!!, PASSWORD).decodeToString()).fileId
+
+    /** Eine Änderung der bestehenden Datei von anderswo. */
+    private fun change(vararg tasks: Task) = remote.put(seal(TaskJson.encode(tasks.toList(), fileId())))
 
     private fun seal(text: String) = TaskCipher.encrypt(text.toByteArray(), PASSWORD)
 
@@ -226,6 +232,51 @@ class SyncTest {
     }
 
     @Test
+    fun `a file keeps its id until it is created anew`() {
+        phone.tasks = listOf(named("a"))
+        phone.sync()
+        val first = fileId()
+        phone.change("a") { it.copy(title = "neu") }
+        phone.sync()
+        assertEquals(first, fileId())
+
+        remote.delete()
+        phone.sync()
+
+        assertNotEquals(first, fileId())
+    }
+
+    @Test
+    fun `a file without an id gets one`() {
+        remote.put(seal(TaskJson.encode(listOf(named("a")))))
+
+        phone.sync()
+
+        assertNotNull(fileId())
+        assertEquals(listOf(named("a")), phone.tasks)
+    }
+
+    @Test
+    fun `a file created anew with the same password deletes nothing`() {
+        val other = Device("other")
+        phone.tasks = listOf(named("a"))
+        phone.sync()
+        other.sync()
+        // Das andere Gerät hat einen alten Stand, in dem "a" gelöscht ist.
+        other.delete("a")
+        other.sync()
+        phone.sync()
+        phone.change("a") { it.copy(deletedAt = null) }
+        phone.sync()
+        remote.delete()
+        other.sync()
+
+        phone.sync()
+
+        assertNull(phone.tasks.single().deletedAt)
+    }
+
+    @Test
     fun `a file created anew with another password deletes nothing`() {
         val other = Device("other")
         phone.tasks = listOf(named("a"), named("b"))
@@ -266,18 +317,18 @@ class SyncTest {
         phone.tasks = listOf(named("a"))
         phone.sync()
         remote.repository = "8"
-        remote.put(seal(TaskJson.encode(listOf(named("a").copy(deletedAt = LATER, updatedAt = LATER)))))
+        change(named("a").copy(deletedAt = LATER, updatedAt = LATER))
 
         phone.sync()
 
         assertNull(phone.tasks.single().deletedAt)
         assertEquals(
-            listOf("sync-base-8.json", "sync-base-8.seen"),
+            listOf("sync-base-8.json"),
             phone.states
                 .listDirectoryEntries()
                 .map {
                     "${it.fileName}"
-                }.sorted(),
+                },
         )
     }
 

@@ -2,6 +2,7 @@ package io.github.zinni0.myosotis.core
 
 import java.nio.file.Path
 import java.time.ZoneId
+import java.util.UUID
 
 /** Wie oft bei zwischenzeitlicher Änderung der Datei neu angesetzt wird. */
 private const val ATTEMPTS = 5
@@ -36,18 +37,17 @@ class Sync(
         val file = remote.read()
         val theirs = file?.let { open(it.content, password) }
         val state = CommonState(directory, remote.id())
-        val ancestor = state.load(file?.content, password)
-        val merged = combine(ancestor, mine, theirs.orEmpty())
-        var content = file?.content
-        if (content == null || merged != theirs) {
-            content = seal(merged, password)
-            if (!remote.write(content, file?.revision)) return false
+        val ancestor = state.load(theirs?.fileId)
+        val merged = combine(ancestor, mine, theirs?.tasks.orEmpty())
+        val fileId = theirs?.fileId ?: UUID.randomUUID().toString()
+        if (theirs?.fileId == null || merged != theirs.tasks) {
+            if (!remote.write(seal(TaskJson.encode(merged, fileId), password), file?.revision)) return false
         }
         // Die Reihenfolge übersteht einen Abbruch nach jedem Schritt.
-        state.save(ancestor + newCommon(ancestor, mine, merged), content)
+        state.save(ancestor + newCommon(ancestor, mine, merged), fileId)
         // Was sich seit [mine] lokal geändert hat, bleibt.
         local.update { current -> combine(mine, current, merged) }
-        state.save(merged, content)
+        state.save(merged, fileId)
         // Erst jetzt, ein vertipptes Token oder Passwort soll nichts löschen.
         state.removeOthers()
         return true
@@ -82,9 +82,9 @@ class Sync(
     private fun open(
         content: ByteArray,
         password: CharArray,
-    ): List<Task> =
+    ): TaskFile =
         try {
-            TaskJson.decode(TaskCipher.decrypt(content, password).decodeToString())
+            TaskJson.decodeFile(TaskCipher.decrypt(content, password).decodeToString())
         } catch (_: UnknownFormatException) {
             throw SyncException(SyncFailure.UNKNOWN_FORMAT)
         } catch (_: DecryptionFailedException) {
@@ -97,10 +97,10 @@ class Sync(
 
     /** Der einzige Weg ins Daten-Repo, hochgeladen wird nur Verschlüsseltes. */
     private fun seal(
-        tasks: List<Task>,
+        text: String,
         password: CharArray,
     ): ByteArray {
-        val sealed = TaskCipher.encrypt(TaskJson.encode(tasks).toByteArray(), password)
+        val sealed = TaskCipher.encrypt(text.toByteArray(), password)
         // Sonst entstünde eine Datei, die sich nicht wieder holen ließe.
         if (sealed.size > MAX_FILE_BYTES) throw SyncException(SyncFailure.TOO_LARGE)
         return sealed

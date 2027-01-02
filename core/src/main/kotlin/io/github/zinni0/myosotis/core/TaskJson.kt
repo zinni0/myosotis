@@ -11,6 +11,12 @@ import kotlinx.serialization.json.intOrNull
 /** Die Datei stammt von einer neueren Version der App oder des Werkzeugs am PC. */
 class NewerFormatException : IllegalArgumentException("Neueres Format der tasks.json")
 
+/** [fileId] unterscheidet eine neu angelegte Datei im Daten-Repo von der bisherigen. */
+class TaskFile(
+    val tasks: List<Task>,
+    val fileId: String? = null,
+)
+
 /** Format der `tasks.json`. */
 object TaskJson {
     private const val VERSION = 1
@@ -19,6 +25,7 @@ object TaskJson {
     private data class Document(
         val version: Int,
         val tasks: List<Task>,
+        val fileId: String? = null,
     )
 
     // Unbekannte Felder sind ein Fehler, sonst gingen sie beim Speichern verloren.
@@ -32,13 +39,19 @@ object TaskJson {
         }
 
     /** Wirft [SerializationException] bei Werten, die sich nicht wieder lesen ließen. */
-    fun encode(tasks: List<Task>): String = json.encodeToString(Document(VERSION, tasks)) + "\n"
+    fun encode(
+        tasks: List<Task>,
+        fileId: String? = null,
+    ): String = json.encodeToString(Document(VERSION, tasks, fileId)) + "\n"
 
     /**
      * Wirft [SerializationException] bei ungültigem Inhalt, bei fremder Version
      * eine andere [IllegalArgumentException], bei neuerer [NewerFormatException].
      */
-    fun decode(text: String): List<Task> {
+    fun decode(text: String): List<Task> = decodeFile(text).tasks
+
+    /** Wie [decode], samt der Kennung. */
+    fun decodeFile(text: String): TaskFile {
         val document =
             try {
                 parse(text)
@@ -49,7 +62,7 @@ object TaskJson {
             }
         if (document.version > VERSION) throw NewerFormatException()
         require(document.version == VERSION) { "Unbekannte Version: ${document.version}" }
-        return document.tasks
+        return TaskFile(document.tasks, document.fileId)
     }
 
     private fun isNewer(text: String): Boolean =

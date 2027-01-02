@@ -50,10 +50,14 @@ class SyncingTest {
 
     private fun sync() = runBlocking { syncing.start().await() }
 
+    /** Ändert die bestehende Datei, ihre Kennung bleibt. */
     private fun upload(vararg tasks: Task) {
-        val text = TaskJson.encode(tasks.toList()).toByteArray()
+        val id = remote.content?.let { TaskJson.decodeFile(decrypt(it)).fileId }
+        val text = TaskJson.encode(tasks.toList(), id).toByteArray()
         remote.content = TaskCipher.encrypt(text, SYNC_PASSWORD.toCharArray())
     }
+
+    private fun decrypt(content: ByteArray) = TaskCipher.decrypt(content, SYNC_PASSWORD.toCharArray()).decodeToString()
 
     private fun local() = (repository.read() as StoreResult.Success).tasks
 
@@ -148,7 +152,7 @@ class SyncingTest {
 
         assertNull(local().single().deletedAt)
         assertNull(remote.tasks().single().deletedAt)
-        assertEquals(listOf("sync-base-8.json", "sync-base-8.seen"), bases())
+        assertEquals(listOf("sync-base-8.json"), bases())
     }
 
     @Test
