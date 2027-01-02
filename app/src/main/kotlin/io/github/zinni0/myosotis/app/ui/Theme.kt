@@ -11,7 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private val SHAPES = Shapes(medium = RoundedCornerShape(18.dp))
+private val SHAPES = Shapes(medium = RoundedCornerShape(16.dp))
 
 /** Folgt der Einstellung des Systems. */
 @Composable

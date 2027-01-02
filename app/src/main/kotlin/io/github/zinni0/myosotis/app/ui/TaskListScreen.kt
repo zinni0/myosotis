@@ -43,8 +43,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.zinni0.myosotis.app.Problem
 import io.github.zinni0.myosotis.app.R
 import io.github.zinni0.myosotis.app.UiState
@@ -70,7 +72,7 @@ class ListActions(
     val sync: SyncActions = SyncActions(),
 )
 
-private val LIST_PADDING = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 8.dp)
+private val LIST_PADDING = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp)
 
 @Composable
 fun TaskListScreen(
@@ -141,7 +143,7 @@ private fun TodayContent(
     LazyColumn(
         modifier.fillMaxSize(),
         contentPadding = LIST_PADDING,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item { TodayHeader(state.today, list, onSettings) }
         item { ProblemText(state.problem) }
@@ -205,7 +207,7 @@ private fun SectionTitle(title: String) {
     Text(
         title,
         Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() },
-        style = MaterialTheme.typography.titleSmall,
+        style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, fontWeight = FontWeight.ExtraBold),
     )
 }
 
@@ -225,7 +227,11 @@ private fun FoldTitle(
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        Text(
+            title,
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+        )
         Text(if (open) "▾" else "▸", Modifier.clearAndSetSemantics {})
     }
 }

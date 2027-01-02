@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.zinni0.myosotis.app.MetaPart
 import io.github.zinni0.myosotis.app.R
 import io.github.zinni0.myosotis.app.UiState
@@ -63,10 +64,10 @@ fun TaskRow(
     var expanded by rememberSaveable { mutableStateOf(false) }
     Card(
         onClick = { actions.edit(task.id) },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().lifted(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
     ) {
-        Row(Modifier.padding(vertical = 4.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             CheckCircle(task.title, checked, enabled = !checked || task.canReopen) {
                 if (checked) actions.reopen(task) else actions.done(task.id)
             }
@@ -136,7 +137,7 @@ private fun Title(
 ) {
     Text(
         title,
-        style = MaterialTheme.typography.titleMedium,
+        style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
         color = if (checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
         textDecoration = if (checked) TextDecoration.LineThrough else null,
         maxLines = 2,
