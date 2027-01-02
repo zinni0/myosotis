@@ -41,6 +41,7 @@ endif
 check: image
 	$(RUN) ./gradlew --no-daemon build
 	$(RUN) sh scripts/test-make.sh
+	$(RUN) sh scripts/test-release.sh
 
 format: image
 	$(RUN) ./gradlew --no-daemon spotlessApply
