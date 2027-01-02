@@ -125,4 +125,27 @@
     <string name="error_passwords_differ">Die beiden Passwörter stimmen nicht überein.</string>
     <string name="error_credentials_save">Die Zugangsdaten ließen sich nicht speichern.</string>
     <string name="error_credentials_remove">Die Zugangsdaten ließen sich nicht entfernen.</string>
+    <string name="sync_never">Noch nie abgeglichen.</string>
+    <string name="sync_last">Letzter Abgleich: %1$s, %2$s</string>
+    <string name="sync_now">Jetzt abgleichen</string>
+    <string name="sync_running">Abgleich läuft …</string>
+    <string name="error_sync_offline">Kein Netz oder GitHub nicht erreichbar.</string>
+    <string name="error_sync_token">Das Token ist falsch oder abgelaufen. Bitte neu eingeben.</string>
+    <string name="error_sync_access">GitHub verweigert den Zugriff. Das Token braucht „Contents: Read and write“ für myosotis-daten.</string>
+    <string name="error_sync_repository_missing">Das Repo myosotis-daten fehlt oder das Token darf nicht darauf zugreifen.</string>
+    <string name="error_sync_repository_public">Das Repo myosotis-daten ist nicht privat, deshalb wird nichts hochgeladen.</string>
+    <string name="error_sync_server">GitHub antwortet nicht wie erwartet. Später erneut versuchen.</string>
+    <string name="error_sync_too_large">Die Aufgabendatei ist zu groß für den Abgleich.</string>
+    <string name="error_sync_conflict">Die Datei ändert sich ständig. Später erneut versuchen.</string>
+    <string name="error_sync_password">Falsches Passwort oder beschädigte Datei. Im Daten-Repo wird nichts verändert.</string>
+    <string name="error_sync_unknown_format">Die Datei im Daten-Repo hat ein unbekanntes Format. Sie wird nicht verändert.</string>
+    <string name="error_sync_newer_format">Die Datei im Daten-Repo hat ein neueres Format. Bitte die App aktualisieren.</string>
+    <string name="error_sync_damaged">Die Datei im Daten-Repo ist beschädigt. Sie wird nicht verändert.</string>
+    <string name="error_sync_local_unreadable">Die Aufgaben auf dem Gerät lassen sich nicht lesen. Es wird nichts verändert.</string>
+    <string name="error_sync_base_damaged">Der gemerkte Stand des Abgleichs ist beschädigt.</string>
+    <string name="sync_reset_state">Stand zurücksetzen</string>
+    <string name="sync_reset_question">Gemerkten Stand zurücksetzen?</string>
+    <string name="sync_reset_consequences">Gelöschtes kann wieder auftauchen. Wurde eine Aufgabe auf beiden Seiten geändert, gilt die neuere Änderung, die ältere entfällt.</string>
+    <string name="error_sync_local_save">Der Abgleich ließ sich auf dem Gerät nicht speichern.</string>
+    <string name="error_sync_unexpected">Der Abgleich ist fehlgeschlagen.</string>
 </resources>

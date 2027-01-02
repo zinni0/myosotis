@@ -99,12 +99,25 @@ fun List<Task>.delete(
     at: Instant,
 ): List<Task> = change(id) { it.copy(deletedAt = at, updatedAt = at) }
 
-/** [id] ist `null` bei einer neuen Aufgabe. */
+/** [id] ist `null` bei einer neuen Aufgabe, [original] der Stand beim Öffnen des Editors. */
 fun List<Task>.save(
     id: String?,
     draft: TaskDraft,
     at: Instant,
-): List<Task> = if (id == null) this + draft.createTask(at) else change(id) { it.edit(draft, at) }
+    original: TaskDraft? = null,
+): List<Task> = if (id == null) this + draft.createTask(at) else change(id) { it.editedSince(original, draft, at) }
+
+/** Wurde die Aufgabe inzwischen gelöscht, holt eine Änderung sie zurück, unverändert bleibt sie gelöscht. */
+private fun Task.editedSince(
+    original: TaskDraft?,
+    draft: TaskDraft,
+    at: Instant,
+): Task {
+    if (original == null) return edit(draft, at)
+    val revive = deletedAt != null && draft != original
+    val current = if (revive) copy(deletedAt = null, updatedAt = at) else this
+    return current.edit(draft.changesOnto(original, current.toDraft()), at)
+}
 
 private fun List<Task>.change(
     id: String,

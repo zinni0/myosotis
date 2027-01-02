@@ -15,6 +15,8 @@ const val KEY_PREFIX = "credentials"
 class Credentials(
     val token: String,
     val password: CharArray,
+    /** Ändert sich mit jedem Speichern. */
+    val id: String = "",
 )
 
 enum class SyncSetup { NONE, READY, UNREADABLE }
@@ -86,7 +88,7 @@ class CredentialStore(
         synchronized(lock) {
             val stored = storage.read() ?: return StoredCredentials.Missing
             val plain = open(stored) ?: return StoredCredentials.Unreadable
-            val credentials = unpack(plain)
+            val credentials = unpack(plain, stored.substringBefore(':'))
             plain.fill(0)
             credentials?.let { StoredCredentials.Available(it) } ?: StoredCredentials.Unreadable
         }
@@ -165,7 +167,10 @@ class CredentialStore(
             .array()
     }
 
-    private fun unpack(plain: ByteArray): Credentials? {
+    private fun unpack(
+        plain: ByteArray,
+        id: String,
+    ): Credentials? {
         if (plain.size < Int.SIZE_BYTES) return null
         val length = ByteBuffer.wrap(plain).getInt()
         if (length !in 0..plain.size - Int.SIZE_BYTES) return null
@@ -174,7 +179,7 @@ class CredentialStore(
         val chars = Charsets.UTF_8.decode(ByteBuffer.wrap(plain, end, plain.size - end))
         val password = CharArray(chars.remaining()).also { chars.get(it) }
         if (chars.hasArray()) chars.array().fill('\u0000')
-        return Credentials(token, password)
+        return Credentials(token, password, id)
     }
 
     private companion object {

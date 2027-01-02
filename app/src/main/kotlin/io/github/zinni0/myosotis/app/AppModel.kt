@@ -61,6 +61,14 @@ data class Editor(
     val id: String?,
     val draft: TaskDraft,
     val showErrors: Boolean = false,
+    /** Stand beim Öffnen, `null` bei einer neuen Aufgabe. */
+    val original: TaskDraft? = null,
+)
+
+/** Der offene Dialog für die Zugangsdaten, ohne die Eingaben. */
+data class CredentialEntry(
+    val saving: Boolean = false,
+    val problem: CredentialProblem? = null,
 )
 
 /** Zur Auswahl stehende Zeiträume für die Zahl der Aufschübe. */
@@ -89,6 +97,9 @@ data class UiState(
     val sync: SyncSetup? = null,
     /** Getrennt von [problem], sonst verschwände etwa die Meldung zur unlesbaren Datei. */
     val syncRemoveFailed: Boolean = false,
+    /** Hier statt im Dialog, damit Drehen während des Speicherns das Ergebnis nicht verliert. */
+    val credentialEntry: CredentialEntry? = null,
+    val syncReport: SyncReport = SyncReport(),
 ) {
     val todayList: TodayList get() = todayList(tasks, today.atTime(time), zone)
 
@@ -128,6 +139,8 @@ class AppModel(
     private val memory: EditorMemory,
     private val digest: DigestSetting,
     private val credentials: CredentialStore,
+    private val syncing: Syncing,
+    private val scheduler: SyncScheduler,
     /** Lebt länger als die Oberfläche, Speichern und Entfernen laufen darin zu Ende. */
     private val scope: CoroutineScope,
 ) {
@@ -139,6 +152,35 @@ class AppModel(
 
     /** Nacheinander, damit kein älterer Stand des Abgleichs einen neueren überschreibt. */
     private val syncMutex = Mutex()
+
+    init {
+        var revision = syncing.report.value.revision
+        scope.launch {
+            syncing.report.collect { report ->
+                mutableState.update { it.copy(syncReport = report) }
+                if (report.revision != revision) {
+                    revision = report.revision
+                    show(repository.read())
+                }
+            }
+        }
+    }
+
+    /** Beim Öffnen der App. */
+    fun startSync() {
+        scheduler.hourly()
+        scheduler.soon()
+    }
+
+    /** Sofort, das Ergebnis steht in [UiState.syncReport]. */
+    fun syncNow() {
+        syncing.start()
+    }
+
+    /** Nur bei beschädigtem Stand angeboten. Lokale Aufgaben und die Datei im Repo bleiben. */
+    fun resetSyncState() {
+        syncing.startWithoutCommonState()
+    }
 
     fun refresh() {
         if (show(repository.read())) reminders.replan(now())
@@ -162,21 +204,43 @@ class AppModel(
     /** Keystore und Ablage blockieren, die Zugriffe darauf laufen deshalb im Hintergrund. */
     suspend fun loadSync() = onSync { showSync() }
 
+    fun enterCredentials() = mutableState.update { it.copy(credentialEntry = it.credentialEntry ?: CredentialEntry()) }
+
+    /** Während des Speicherns bliebe sonst eine Fehlermeldung ungesehen. */
+    fun cancelCredentials() =
+        mutableState.update { if (it.credentialEntry?.saving == true) it else it.copy(credentialEntry = null) }
+
     /** Die Eingaben kommen nie in den Zustand. `null` heißt gespeichert. */
     fun setUpSync(
         token: String,
         password: String,
         repeated: String,
-    ): Deferred<CredentialProblem?> =
-        scope.async {
+    ): Deferred<CredentialProblem?> {
+        mutableState.update { it.copy(credentialEntry = CredentialEntry(saving = true)) }
+        return scope.async {
             onSync {
                 val problem = credentials.save(token, password, repeated)
                 showSync(removeFailed = false.takeIf { problem == null })
+                if (problem == null) {
+                    syncing.reset()
+                    syncNow()
+                }
+                mutableState.update { state ->
+                    state.copy(credentialEntry = problem?.let { CredentialEntry(problem = it) })
+                }
                 problem
             }
         }
+    }
 
-    fun removeSync(): Job = scope.launch { onSync { showSync(removeFailed = !credentials.remove()) } }
+    fun removeSync(): Job =
+        scope.launch {
+            onSync {
+                val removed = credentials.remove()
+                if (removed) syncing.reset()
+                showSync(removeFailed = !removed)
+            }
+        }
 
     private suspend fun <T> onSync(action: () -> T): T = syncMutex.withLock { withContext(Dispatchers.IO) { action() } }
 
@@ -189,7 +253,8 @@ class AppModel(
 
     fun edit(id: String) {
         val task = state.value.tasks.find { it.id == id } ?: return
-        open(Editor(id, task.toDraft()))
+        val draft = task.toDraft()
+        open(Editor(id, draft, original = draft))
     }
 
     fun change(draft: TaskDraft) {
@@ -203,7 +268,7 @@ class AppModel(
         val editor = state.value.editor ?: return
         if (editor.draft.errors().isNotEmpty()) {
             open(editor.copy(showErrors = true))
-        } else if (write(editor.id) { it.save(editor.id, editor.draft, now()) }) {
+        } else if (write(editor.id) { it.save(editor.id, editor.draft, now(), editor.original) }) {
             close()
         }
     }
@@ -313,6 +378,7 @@ class AppModel(
         if (saved) {
             id?.let(reminders::dismiss)
             reminders.replan(now())
+            scheduler.soon()
         }
         return saved
     }

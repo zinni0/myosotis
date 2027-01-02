@@ -6,8 +6,11 @@ import io.github.zinni0.myosotis.core.RepeatBasis
 import io.github.zinni0.myosotis.core.RepeatUnit
 import java.time.DateTimeException
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+
+private const val ORIGINAL = "original."
 
 /** Bewahrt den offenen Editor über das Ende des Prozesses hinaus. */
 interface EditorMemory {
@@ -16,25 +19,30 @@ interface EditorMemory {
 
 /** Als einfache Texte, damit Android sie mit dem Zustand der Activity speichern kann. */
 fun Editor.toSaved(): HashMap<String, String> {
+    val values = listOf("id" to id, "showErrors" to showErrors.toString())
+    val all = values + draft.toSaved("") + original?.toSaved(ORIGINAL).orEmpty()
+    return HashMap(all.mapNotNull { (key, value) -> value?.let { key to it } }.toMap())
+}
+
+private fun TaskDraft.toSaved(prefix: String): List<Pair<String, String?>> {
     val values =
         listOf(
-            "id" to id,
-            "subtasks" to draft.subtasks.size.toString(),
-            "showErrors" to showErrors.toString(),
-            "title" to draft.title,
-            "notes" to draft.notes,
-            "priority" to draft.priority.name,
-            "days" to draft.days.joinToString(",") { it.name },
-            "remindDate" to draft.remindFrom.date.toString(),
-            "remindTime" to draft.remindFrom.time?.toString(),
-            "deadlineDate" to draft.deadline?.date?.toString(),
-            "deadlineTime" to draft.deadline?.time?.toString(),
-            "interval" to draft.repeat?.interval,
-            "unit" to draft.repeat?.unit?.name,
-            "basis" to draft.repeat?.basis?.name,
+            "subtasks" to subtasks.size.toString(),
+            "title" to title,
+            "notes" to notes,
+            "priority" to priority.name,
+            "days" to days.joinToString(",") { it.name },
+            "remindDate" to remindFrom.date.toString(),
+            "remindTime" to remindFrom.time?.toString(),
+            "deadlineDate" to deadline?.date?.toString(),
+            "deadlineTime" to deadline?.time?.toString(),
+            "interval" to repeat?.interval,
+            "unit" to repeat?.unit?.name,
+            "basis" to repeat?.basis?.name,
+            "doneAt" to doneAt?.toString(),
         )
-    val all = values + draft.subtasks.flatMapIndexed { index, subtask -> subtask.toSaved("sub$index.") }
-    return HashMap(all.mapNotNull { (key, value) -> value?.let { key to it } }.toMap())
+    val all = values + subtasks.flatMapIndexed { index, subtask -> subtask.toSaved("sub$index.") }
+    return all.map { (key, value) -> prefix + key to value }
 }
 
 private fun SubtaskDraft.toSaved(prefix: String): List<Pair<String, String?>> =
@@ -73,19 +81,26 @@ fun restoreEditor(saved: Any?): Editor? {
 }
 
 private fun parseEditor(saved: Map<String, String>): Editor {
-    val draft =
-        TaskDraft(
-            remindFrom = requireNotNull(saved.due("remind")),
-            title = saved.getValue("title"),
-            notes = saved.getValue("notes"),
-            priority = Priority.valueOf(saved.getValue("priority")),
-            days = saved.days(),
-            deadline = saved.due("deadline"),
-            repeat = saved.repeat(),
-            subtasks = List(saved.getValue("subtasks").toInt()) { saved.subtask("sub$it.") },
-        )
-    return Editor(saved["id"], draft, saved.getValue("showErrors").toBoolean())
+    val original =
+        saved
+            .filterKeys { it.startsWith(ORIGINAL) }
+            .mapKeys { it.key.removePrefix(ORIGINAL) }
+            .takeIf { it.isNotEmpty() }
+    return Editor(saved["id"], parseDraft(saved), saved.getValue("showErrors").toBoolean(), original?.let(::parseDraft))
 }
+
+private fun parseDraft(saved: Map<String, String>) =
+    TaskDraft(
+        remindFrom = requireNotNull(saved.due("remind")),
+        title = saved.getValue("title"),
+        notes = saved.getValue("notes"),
+        priority = Priority.valueOf(saved.getValue("priority")),
+        days = saved.days(),
+        deadline = saved.due("deadline"),
+        repeat = saved.repeat(),
+        subtasks = List(saved.getValue("subtasks").toInt()) { saved.subtask("sub$it.") },
+        doneAt = saved["doneAt"]?.let(Instant::parse),
+    )
 
 private fun Map<String, String>.days(): Set<DayOfWeek> =
     getValue("days")
