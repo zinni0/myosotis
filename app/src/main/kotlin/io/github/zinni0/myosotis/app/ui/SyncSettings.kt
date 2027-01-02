@@ -14,9 +14,11 @@ import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -27,20 +29,25 @@ import io.github.zinni0.myosotis.app.CredentialProblem
 import io.github.zinni0.myosotis.app.MIN_PASSWORD_LENGTH
 import io.github.zinni0.myosotis.app.R
 import io.github.zinni0.myosotis.app.SyncSetup
+import kotlinx.coroutines.launch
 
 class SyncActions(
-    val setUp: (token: String, password: String, repeated: String) -> CredentialProblem? = { _, _, _ -> null },
-    val remove: () -> Unit = {},
+    val load: suspend () -> Unit = {},
+    val setUp: suspend (token: String, password: String, repeated: String) -> CredentialProblem? = { _, _, _ -> null },
+    val remove: suspend () -> Unit = {},
 )
 
 /** Ob der Abgleich eingerichtet ist. Gespeicherte Werte werden nie angezeigt. */
 @Composable
 fun SyncSettings(
-    setup: SyncSetup,
+    setup: SyncSetup?,
     actions: SyncActions,
 ) {
     var entering by rememberSaveable { mutableStateOf(false) }
     var removing by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { actions.load() }
+    if (setup == null) return
     SyncStatus(setup)
     FlowRow {
         TextButton(onClick = { entering = true }) {
@@ -54,7 +61,7 @@ fun SyncSettings(
     if (removing) {
         RemoveDialog(onClose = { removing = false }) {
             removing = false
-            actions.remove()
+            scope.launch { actions.remove() }
         }
     }
 }
@@ -88,21 +95,27 @@ private fun RemoveDialog(
 /** Die Eingaben leben nur, solange der Dialog offen ist, und werden nicht mit dem Zustand gespeichert. */
 @Composable
 private fun CredentialsDialog(
-    onSave: (String, String, String) -> CredentialProblem?,
+    onSave: suspend (String, String, String) -> CredentialProblem?,
     onClose: () -> Unit,
 ) {
     val token = remember { TextFieldState() }
     val password = remember { TextFieldState() }
     val repeated = remember { TextFieldState() }
     var problem by remember { mutableStateOf<CredentialProblem?>(null) }
-    val save = {
-        problem = onSave(token.text.toString(), password.text.toString(), repeated.text.toString())
-        if (problem == null) onClose()
+    var saving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val save: () -> Unit = {
+        saving = true
+        scope.launch {
+            problem = onSave(token.text.toString(), password.text.toString(), repeated.text.toString())
+            saving = false
+            if (problem == null) onClose()
+        }
     }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.sync_title)) },
-        confirmButton = { TextButton(onClick = save) { Text(stringResource(R.string.save)) } },
+        confirmButton = { TextButton(onClick = save, enabled = !saving) { Text(stringResource(R.string.save)) } },
         dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {

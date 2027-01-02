@@ -16,10 +16,12 @@ import io.github.zinni0.myosotis.core.missedRounds
 import io.github.zinni0.myosotis.core.postponementCount
 import io.github.zinni0.myosotis.core.startDate
 import io.github.zinni0.myosotis.core.stateOf
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -76,7 +78,8 @@ data class UiState(
     val time: LocalTime = LocalTime.MIN,
     val zone: ZoneId = ZoneOffset.UTC,
     val undoOffer: UndoOffer? = null,
-    val sync: SyncSetup = SyncSetup.NONE,
+    /** `null`, solange noch nicht nachgesehen wurde. */
+    val sync: SyncSetup? = null,
 ) {
     val todayList: TodayList get() = todayList(tasks, today.atTime(time), zone)
 
@@ -119,12 +122,7 @@ class AppModel(
 ) {
     private val mutableState =
         MutableStateFlow(
-            UiState(
-                editor = memory.editor,
-                weeks = setting.weeks ?: DEFAULT_WEEKS,
-                digestTimes = digest.times,
-                sync = credentials.setup(),
-            ),
+            UiState(editor = memory.editor, weeks = setting.weeks ?: DEFAULT_WEEKS, digestTimes = digest.times),
         )
     val state: StateFlow<UiState> = mutableState.asStateFlow()
 
@@ -147,20 +145,20 @@ class AppModel(
         refresh()
     }
 
+    /** Keystore und Ablage blockieren, die Zugriffe darauf laufen deshalb im Hintergrund. */
+    suspend fun loadSync() = withContext(Dispatchers.IO) { showSync() }
+
     /** Die Eingaben kommen nie in den Zustand. `null` heißt gespeichert. */
-    fun setUpSync(
+    suspend fun setUpSync(
         token: String,
         password: String,
         repeated: String,
-    ): CredentialProblem? {
-        val problem = credentials.save(token, password, repeated)
-        showSync()
-        return problem
-    }
+    ): CredentialProblem? =
+        withContext(Dispatchers.IO) {
+            credentials.save(token, password, repeated).also { showSync() }
+        }
 
-    fun removeSync() {
-        showSync(removeFailed = !credentials.remove())
-    }
+    suspend fun removeSync() = withContext(Dispatchers.IO) { showSync(removeFailed = !credentials.remove()) }
 
     private fun showSync(removeFailed: Boolean = false) {
         val setup = credentials.setup()

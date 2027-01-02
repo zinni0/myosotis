@@ -4,9 +4,12 @@ import io.github.zinni0.myosotis.app.reminders.ReminderScheduling
 import io.github.zinni0.myosotis.core.DigestTimes
 import io.github.zinni0.myosotis.core.Priority
 import io.github.zinni0.myosotis.core.TaskStore
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
@@ -61,33 +64,51 @@ class AppModelTest {
     }
 
     @Test
-    fun `sync credentials are set up and removed`() {
+    fun `sync credentials are set up and removed`() =
+        runBlocking {
+            val password = "p".repeat(MIN_PASSWORD_LENGTH)
+            assertNull(state.sync)
+            model.loadSync()
+            assertEquals(SyncSetup.NONE, state.sync)
+
+            assertEquals(CredentialProblem.PASSWORDS_DIFFER, model.setUpSync("token", password, "${password}q"))
+            assertEquals(SyncSetup.NONE, state.sync)
+            assertNull(model.setUpSync("token", password, password))
+            assertEquals(SyncSetup.READY, state.sync)
+
+            model.removeSync()
+            assertEquals(SyncSetup.NONE, state.sync)
+        }
+
+    @Test
+    fun `keystore and storage are not used on the calling thread`() {
         val password = "p".repeat(MIN_PASSWORD_LENGTH)
-        assertEquals(SyncSetup.NONE, state.sync)
+        val caller = Thread.currentThread()
 
-        assertEquals(CredentialProblem.PASSWORDS_DIFFER, model.setUpSync("token", password, "${password}q"))
-        assertEquals(SyncSetup.NONE, state.sync)
-        assertNull(model.setUpSync("token", password, password))
-        assertEquals(SyncSetup.READY, state.sync)
-        assertEquals(SyncSetup.READY, newModel().state.value.sync)
+        runBlocking {
+            assertNull(model.state.value.sync)
+            model.setUpSync("token", password, password)
+            model.loadSync()
+            model.removeSync()
+        }
 
-        model.removeSync()
-        assertEquals(SyncSetup.NONE, state.sync)
+        assertTrue(box.threads.isNotEmpty() && storage.threads.isNotEmpty())
+        assertFalse(caller in box.threads + storage.threads)
     }
 
     @Test
     fun `a failed removal of the credentials is reported`() {
         val password = "p".repeat(MIN_PASSWORD_LENGTH)
-        model.setUpSync("token", password, password)
+        runBlocking { model.setUpSync("token", password, password) }
         storage.failing = true
 
-        model.removeSync()
+        runBlocking { model.removeSync() }
         assertEquals(Problem.SYNC_REMOVE_FAILED, state.problem)
         assertEquals(SyncSetup.READY, state.sync)
         assertEquals(1, box.keys.size)
 
         storage.failing = false
-        model.removeSync()
+        runBlocking { model.removeSync() }
         assertNull(state.problem)
         assertEquals(SyncSetup.NONE, state.sync)
     }
