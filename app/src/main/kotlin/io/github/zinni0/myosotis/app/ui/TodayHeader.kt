@@ -1,14 +1,11 @@
 package io.github.zinni0.myosotis.app.ui
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -16,7 +13,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -34,8 +30,9 @@ fun TodayHeader(
     date: LocalDate,
     onSettings: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    // In einer Zeile nebeneinander, so verdeckt der Zweig auch bei großer Schrift nichts.
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 stringResource(R.string.today),
                 Modifier.semantics { heading() },
@@ -46,17 +43,16 @@ fun TodayHeader(
                         letterSpacing = (-1).sp,
                     ),
             )
-            // Die gelbe Mitte der Blüte, nur Zierde.
-            Box(Modifier.padding(start = 8.dp).size(10.dp).background(Color(DECO_YELLOW), CircleShape))
-            Box(Modifier.weight(1f))
-            IconButton(onClick = onSettings) {
-                Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings))
-            }
+            Text(
+                formatDayHeading(date),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-        Text(
-            formatDayHeading(date),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        // Nur Zierde.
+        Image(painterResource(R.drawable.sprig), contentDescription = null)
+        IconButton(onClick = onSettings) {
+            Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings))
+        }
     }
 }

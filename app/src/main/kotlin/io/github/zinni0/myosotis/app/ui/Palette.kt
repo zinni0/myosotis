@@ -39,6 +39,3 @@ val DARK_PALETTE =
         overdue = 0xFFF0C067,
         error = 0xFFF2B8B5,
     )
-
-/** Nur Zierde, für Schrift zu hell. */
-const val DECO_YELLOW = 0xFFF2C230
