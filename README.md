@@ -86,6 +86,7 @@ dem Rechner werden nur Podman und `make` gebraucht.
 |---|---|
 | `make check` | Lint, Tests und Build |
 | `make format` | Kotlin-Code formatieren |
+| `make icon` | Zweig und App-Icon aus `scripts/icon.py` neu erzeugen |
 | `make shell` | Shell im Container öffnen |
 | `make pair PAIR_ADDR=IP:PORT` | Handy einmalig per WLAN koppeln |
 | `make install PHONE_ADDR=IP:PORT` | Debug-APK bauen und aufs Handy installieren |

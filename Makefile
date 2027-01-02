@@ -5,7 +5,7 @@ ANDROID_VOLUME := myosotis-android
 WORKDIR := /workspaces/myosotis
 APK := app/build/outputs/apk/debug/app-debug.apk
 
-.PHONY: check format shell image pair install require-pair-addr require-phone-addr
+.PHONY: check format icon shell image pair install require-pair-addr require-phone-addr
 .PHONY: release-apk keystore require-tag require-keystore require-new-keystore
 
 # Im Dev Container laufen die Befehle direkt, sonst in einem Podman-Container.
@@ -57,6 +57,7 @@ check: image
 	$(RUN) ./gradlew --no-daemon build
 	$(RUN) sh scripts/test-make.sh
 	$(RUN) sh scripts/test-release.sh
+	$(RUN) python3 scripts/test-icon.py
 
 require-tag:
 	@test -n "$(TAG)" || { echo "TAG fehlt. Aufruf: make release-apk TAG=vX.Y.Z KEYSTORE=/pfad" >&2; exit 1; }
@@ -75,6 +76,10 @@ keystore: require-new-keystore image
 
 format: image
 	$(RUN) ./gradlew --no-daemon spotlessApply
+
+# Die Grafiken sind eingecheckt, nur nach Änderungen am Skript nötig.
+icon: image
+	$(RUN) python3 -B scripts/icon.py
 
 # Vor "image" aufgeführt, damit eine fehlende Adresse sofort auffällt.
 require-pair-addr:
