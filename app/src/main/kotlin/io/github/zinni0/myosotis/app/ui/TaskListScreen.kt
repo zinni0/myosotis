@@ -3,7 +3,6 @@ package io.github.zinni0.myosotis.app.ui
 import android.content.res.Configuration
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -11,14 +10,15 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -35,6 +35,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -72,7 +74,8 @@ class ListActions(
     val sync: SyncActions = SyncActions(),
 )
 
-private val LIST_PADDING = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp)
+// Unten bleibt Platz, damit der Plus-Knopf die letzte Zeile nicht verdeckt.
+private val LIST_PADDING = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 88.dp)
 
 @Composable
 fun TaskListScreen(
@@ -87,8 +90,7 @@ fun TaskListScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         // Auch Kameraausschnitte freihalten, nicht nur die Leisten.
         contentWindowInsets = WindowInsets.safeDrawing,
-        // Als eigene Leiste unter der Liste verdeckt der Knopf keine Zeile.
-        bottomBar = { if (state.problem != Problem.UNREADABLE) AddBar(actions.add) },
+        floatingActionButton = { if (state.problem != Problem.UNREADABLE) AddButton(actions.add) },
     ) { padding ->
         // Die Liste endet über der Tastatur, sonst läge das Eingabefeld darunter.
         val modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding()
@@ -97,12 +99,17 @@ fun TaskListScreen(
     if (settings) SettingsDialog(state, actions) { settings = false }
 }
 
+/** Weicht der Tastatur, sonst läge er über dem Eingabefeld. */
 @Composable
-private fun AddBar(onAdd: () -> Unit) {
-    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        ExtendedFloatingActionButton(onClick = onAdd, modifier = Modifier.align(Alignment.CenterEnd)) {
-            Text(stringResource(R.string.add_task))
-        }
+private fun AddButton(onAdd: () -> Unit) {
+    if (WindowInsets.ime.getBottom(LocalDensity.current) > 0) return
+    FloatingActionButton(
+        onClick = onAdd,
+        shape = MaterialTheme.shapes.medium,
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.background,
+    ) {
+        Icon(painterResource(R.drawable.ic_add), stringResource(R.string.add_task))
     }
 }
 
