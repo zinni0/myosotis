@@ -149,4 +149,12 @@ class TaskJsonTest {
         assertTrue(task().copy(doneAt = now).isDone)
         assertFalse(full.isDone)
     }
+
+    @Test
+    fun `a newer version is told apart from damage`() {
+        listOf("""{"version":2,"tasks":[]}""", """{"version":2,"tasks":[],"neu":1}""").forEach {
+            assertThrows(NewerFormatException::class.java) { TaskJson.decode(it) }
+        }
+        assertThrows(SerializationException::class.java) { TaskJson.decode("""{"version":1,"tasks":[],"neu":1}""") }
+    }
 }

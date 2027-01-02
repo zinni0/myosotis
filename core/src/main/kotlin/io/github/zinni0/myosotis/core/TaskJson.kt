@@ -4,6 +4,12 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
+
+/** Die Datei stammt von einer neueren Version der App oder des Werkzeugs am PC. */
+class NewerFormatException : IllegalArgumentException("Neueres Format der tasks.json")
 
 /** Format der `tasks.json`. */
 object TaskJson {
@@ -30,13 +36,29 @@ object TaskJson {
 
     /**
      * Wirft [SerializationException] bei ungültigem Inhalt, bei fremder Version
-     * eine andere [IllegalArgumentException].
+     * eine andere [IllegalArgumentException], bei neuerer [NewerFormatException].
      */
     fun decode(text: String): List<Task> {
-        val document = parse(text)
+        val document =
+            try {
+                parse(text)
+            } catch (e: SerializationException) {
+                // Neue Felder sollen nicht als Beschädigung erscheinen.
+                if (isNewer(text)) throw NewerFormatException()
+                throw e
+            }
+        if (document.version > VERSION) throw NewerFormatException()
         require(document.version == VERSION) { "Unbekannte Version: ${document.version}" }
         return document.tasks
     }
+
+    private fun isNewer(text: String): Boolean =
+        try {
+            val version = (json.parseToJsonElement(text) as? JsonObject)?.get("version") as? JsonPrimitive
+            (version?.intOrNull ?: VERSION) > VERSION
+        } catch (_: SerializationException) {
+            false
+        }
 
     /** Auch die Prüfungen des Modells melden sich als [SerializationException]. */
     private fun parse(text: String): Document =
