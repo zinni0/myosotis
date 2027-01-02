@@ -1,6 +1,7 @@
 package io.github.zinni0.myosotis.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -154,20 +156,24 @@ private fun metaText(
         is MetaPart.Postponed -> stringResource(R.string.postponed_short, part.count)
     }
 
-/** Die Stufe als fünf Balken, die Zahl der gefüllten sagt sie auch ohne Farbe. */
+/** Die Stufe als fünf Balken. Leere haben einen Rand, so sind sie auch auf Hell zu sehen. */
 @Composable
 private fun LevelBars(priority: Priority) {
     val label = stringResource(R.string.level_of_five, priority.level, stringResource(priority.label()))
-    val filled = MaterialTheme.colorScheme.primary
-    val empty = MaterialTheme.colorScheme.outlineVariant
+    val accent = MaterialTheme.colorScheme.primary
     Row(
         Modifier.padding(horizontal = 4.dp).semantics { contentDescription = label },
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
         priorityBars(priority).forEach {
-            val color = if (it.filled) filled else empty
-            Box(Modifier.size(width = 4.dp, height = it.height.dp).background(color, RoundedCornerShape(2.dp)))
+            val shape = RoundedCornerShape(2.dp)
+            Box(
+                Modifier
+                    .size(width = 4.dp, height = it.height.dp)
+                    .background(if (it.filled) accent else Color.Transparent, shape)
+                    .border(1.dp, accent, shape),
+            )
         }
     }
 }
