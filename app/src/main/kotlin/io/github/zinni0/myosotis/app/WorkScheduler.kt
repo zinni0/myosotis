@@ -10,16 +10,11 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import io.github.zinni0.myosotis.core.SyncFailure
 import java.util.concurrent.TimeUnit
 
 private const val SOON = "sync-soon"
 private const val HOURLY = "sync-hourly"
 private const val DELAY_SECONDS = 5L
-private const val RETRIES = 3
-
-/** Was von selbst vorbeigehen kann. */
-private val PASSING = setOf(SyncFailure.OFFLINE, SyncFailure.SERVER, SyncFailure.CONFLICT)
 
 class SyncWorker(
     context: Context,
@@ -28,7 +23,7 @@ class SyncWorker(
     override suspend fun doWork(): Result {
         // Wird die Arbeit ersetzt, läuft der Abgleich trotzdem zu Ende.
         val failure = applicationContext.syncing().start().await()
-        return if (failure in PASSING && runAttemptCount < RETRIES) Result.retry() else Result.success()
+        return if (shouldRetry(failure, runAttemptCount)) Result.retry() else Result.success()
     }
 }
 
