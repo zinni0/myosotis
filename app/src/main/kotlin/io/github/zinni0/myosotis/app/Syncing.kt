@@ -63,6 +63,15 @@ class Syncing(
     /** Läuft auch zu Ende, wenn niemand mehr wartet. `null` heißt gelungen oder nicht eingerichtet. */
     fun start(): Deferred<SyncFailure?> = scope.async { mutex.withLock { run() } }
 
+    /** Verwirft den gemeinsamen Stand, etwa weil er beschädigt ist, und gleicht neu ab. */
+    fun startWithoutCommonState(): Deferred<SyncFailure?> =
+        scope.async {
+            mutex.withLock {
+                withContext(background) { Sync.forget(directory) }
+                run()
+            }
+        }
+
     /** Nach neuen oder entfernten Zugangsdaten gilt das bisherige Ergebnis nicht mehr. */
     fun reset() {
         memory.record = SyncRecord()

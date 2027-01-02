@@ -142,6 +142,8 @@
     <string name="error_sync_newer_format">Die Datei im Daten-Repo hat ein neueres Format. Bitte die App aktualisieren.</string>
     <string name="error_sync_damaged">Die Datei im Daten-Repo ist beschädigt. Sie wird nicht verändert.</string>
     <string name="error_sync_local_unreadable">Die Aufgaben auf dem Gerät lassen sich nicht lesen. Es wird nichts verändert.</string>
+    <string name="error_sync_base_damaged">Der gemerkte Stand des Abgleichs ist beschädigt.</string>
+    <string name="sync_reset_state">Stand zurücksetzen</string>
     <string name="error_sync_local_save">Der Abgleich ließ sich auf dem Gerät nicht speichern.</string>
     <string name="error_sync_unexpected">Der Abgleich ist fehlgeschlagen.</string>
 </resources>

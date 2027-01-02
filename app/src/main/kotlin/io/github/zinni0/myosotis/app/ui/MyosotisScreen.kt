@@ -36,6 +36,7 @@ fun MyosotisScreen(
                         setUp = { token, password, repeated -> model.setUpSync(token, password, repeated) },
                         remove = { model.removeSync() },
                         now = model::syncNow,
+                        resetState = model::resetSyncState,
                     ),
             )
         TaskListScreen(state, actions, hints)

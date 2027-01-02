@@ -62,6 +62,7 @@ fun SyncFailure.label(): Int =
         SyncFailure.NEWER_FORMAT -> R.string.error_sync_newer_format
         SyncFailure.DAMAGED -> R.string.error_sync_damaged
         SyncFailure.LOCAL_UNREADABLE -> R.string.error_sync_local_unreadable
+        SyncFailure.BASE_DAMAGED -> R.string.error_sync_base_damaged
         SyncFailure.LOCAL_SAVE_FAILED -> R.string.error_sync_local_save
         SyncFailure.UNEXPECTED -> R.string.error_sync_unexpected
     }

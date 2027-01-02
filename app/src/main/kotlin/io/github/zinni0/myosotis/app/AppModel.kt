@@ -175,6 +175,11 @@ class AppModel(
         syncing.start()
     }
 
+    /** Nur bei beschädigtem Stand angeboten. Lokale Aufgaben und die Datei im Repo bleiben. */
+    fun resetSyncState() {
+        syncing.startWithoutCommonState()
+    }
+
     fun refresh() {
         if (show(repository.read())) reminders.replan(now())
     }

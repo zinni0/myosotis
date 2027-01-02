@@ -178,6 +178,21 @@ class SyncingTest {
     }
 
     @Test
+    fun `a damaged common state can be dropped without losing tasks`() {
+        setUp()
+        add(task())
+        sync()
+        directory.resolve("sync-base-7.json").toFile().writeText("kaputt")
+        assertEquals(SyncFailure.BASE_DAMAGED, sync())
+
+        runBlocking { syncing.startWithoutCommonState().await() }
+
+        assertEquals(SyncRecord(NOW), syncing.report.value.record)
+        assertEquals(listOf("1"), local().map { it.id })
+        assertEquals(listOf("1"), remote.tasks().map { it.id })
+    }
+
+    @Test
     fun `an outcome for replaced credentials is dropped`() {
         setUp()
         remote.duringRead = { setUp("neu") }

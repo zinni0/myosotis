@@ -105,4 +105,9 @@ class Sync(
         if (sealed.size > MAX_FILE_BYTES) throw SyncException(SyncFailure.TOO_LARGE)
         return sealed
     }
+
+    companion object {
+        /** Verwirft jeden gemeinsamen Stand. Der nächste Abgleich löscht dann nichts. */
+        fun forget(directory: Path) = CommonState.remove(directory)
+    }
 }

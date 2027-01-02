@@ -62,6 +62,8 @@ Format, beschädigt), wird nie überschrieben.
   Aufgaben kommen zurück.
 - Ein neues Token für dasselbe Repo ändert am Abgleich nichts. Bei einem anderen
   Repo wird nichts gelöscht, dafür kann bereits Gelöschtes wieder auftauchen.
+- Ist der gemerkte Stand auf dem Gerät beschädigt, sagt die App das und bietet
+  "Stand zurücksetzen" an. Aufgaben gehen dabei nicht verloren.
 - Neues Passwort: erst `tasks.json` im Daten-Repo löschen, dann auf dem Gerät mit
   den aktuellsten Aufgaben neu eingeben, danach auf den übrigen. Auch dabei wird
   nichts gelöscht, Gelöschtes kann wieder auftauchen.

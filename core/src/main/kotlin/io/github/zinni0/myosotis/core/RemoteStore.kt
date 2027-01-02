@@ -22,6 +22,9 @@ enum class SyncFailure {
     /** Entschlüsselt, aber der Inhalt ergibt keine Aufgaben. */
     DAMAGED,
     LOCAL_UNREADABLE,
+
+    /** Der gemeinsame Stand lässt sich nicht lesen, er lässt sich ohne Datenverlust verwerfen. */
+    BASE_DAMAGED,
     LOCAL_SAVE_FAILED,
     UNEXPECTED,
 }

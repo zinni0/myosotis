@@ -50,9 +50,9 @@ internal class CommonState(
         try {
             TaskStore(tasksFile).load()
         } catch (_: IOException) {
-            throw SyncException(SyncFailure.LOCAL_UNREADABLE)
+            throw SyncException(SyncFailure.BASE_DAMAGED)
         } catch (_: IllegalArgumentException) {
-            throw SyncException(SyncFailure.LOCAL_UNREADABLE)
+            throw SyncException(SyncFailure.BASE_DAMAGED)
         }
 
     private fun matches(
@@ -65,7 +65,7 @@ internal class CommonState(
             } catch (_: NoSuchFileException) {
                 return false
             } catch (_: IOException) {
-                throw SyncException(SyncFailure.LOCAL_UNREADABLE)
+                throw SyncException(SyncFailure.BASE_DAMAGED)
             }
         // Meist unverändert, dann muss nicht entschlüsselt werden.
         if (seen.contentEquals(content)) return true

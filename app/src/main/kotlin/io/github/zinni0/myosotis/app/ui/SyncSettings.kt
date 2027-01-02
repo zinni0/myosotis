@@ -45,6 +45,7 @@ class SyncActions(
     val setUp: (token: String, password: String, repeated: String) -> Unit = { _, _, _ -> },
     val remove: () -> Unit = {},
     val now: () -> Unit = {},
+    val resetState: () -> Unit = {},
 )
 
 /** Ob der Abgleich eingerichtet ist. Gespeicherte Werte werden nie angezeigt. */
@@ -60,7 +61,7 @@ fun SyncSettings(
     LaunchedEffect(Unit) { actions.load() }
     if (setup == null) return
     SyncStatus(setup)
-    if (setup == SyncSetup.READY) SyncOutcome(report, zone, actions.now)
+    if (setup == SyncSetup.READY) SyncOutcome(report, zone, actions)
     FlowRow {
         TextButton(onClick = actions.enter) {
             Text(stringResource(if (setup == SyncSetup.NONE) R.string.sync_set_up else R.string.sync_enter_again))
@@ -95,7 +96,7 @@ private fun SyncStatus(setup: SyncSetup) {
 private fun SyncOutcome(
     report: SyncReport,
     zone: ZoneId,
-    onSync: () -> Unit,
+    actions: SyncActions,
 ) {
     val last = report.record.lastSuccess?.atZone(zone)
     val text =
@@ -106,7 +107,12 @@ private fun SyncOutcome(
         }
     Text(text)
     report.record.failure?.let { ErrorText(stringResource(it.label())) }
-    TextButton(onClick = onSync, enabled = !report.running) {
+    if (report.record.failure == SyncFailure.BASE_DAMAGED) {
+        TextButton(onClick = actions.resetState, enabled = !report.running) {
+            Text(stringResource(R.string.sync_reset_state))
+        }
+    }
+    TextButton(onClick = actions.now, enabled = !report.running) {
         Text(stringResource(if (report.running) R.string.sync_running else R.string.sync_now))
     }
 }

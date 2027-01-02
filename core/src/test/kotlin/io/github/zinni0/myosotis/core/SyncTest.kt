@@ -328,12 +328,19 @@ class SyncTest {
         assertUntouched(seal(TaskJson.encode(listOf(named("b"), named("b")))), SyncFailure.DAMAGED)
 
     @Test
-    fun `an unreadable common state stops the sync and stays`() {
+    fun `a damaged common state stops the sync until it is dropped`() {
         phone.states.createDirectories()
         phone.baseFile.writeText("kaputt")
 
-        assertEquals(SyncFailure.LOCAL_UNREADABLE, failure(phone))
+        phone.tasks = listOf(named("a"))
+        assertEquals(SyncFailure.BASE_DAMAGED, failure(phone))
         assertEquals("kaputt", phone.baseFile.readText())
         assertEquals(0, remote.writes)
+
+        Sync.forget(phone.states)
+        phone.sync()
+
+        assertEquals(listOf(named("a")), remoteTasks())
+        assertEquals(listOf(named("a")), phone.tasks)
     }
 }
