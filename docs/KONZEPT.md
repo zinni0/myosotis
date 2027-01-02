@@ -217,8 +217,18 @@ Regenwarnung, solange draußen Wäsche hängt, und Hinweis auf gute Waschtage.
 - Farben nach dem Vergissmeinnicht: helles Blau, Gelb als kleiner Akzent,
   hell und dunkel nach Systemeinstellung.
 - Die Startseite ist eine Heute-Liste: Überfällig, Heute (höchstens fünf),
-  "Wenn noch Luft ist" eingeklappt, Erledigt. Kompakte Zeilen mit rundem
-  Haken, die Stufe als fünf Punkte, Einstellungen hinter einem Symbol.
+  "Wenn noch Luft ist" eingeklappt, Erledigt. Kompakte Zeilen mit eckigem
+  Haken, die Stufe als fünf aufsteigende Balken, Unterpunkte in abgesetzter
+  Fläche, Einstellungen hinter einem Symbol.
+- Schrift ist Manrope. Kacheln haben 16 dp Ecken und heben sich hell mit einem
+  weichen, bläulichen Schatten ab, dunkel durch die hellere Fläche.
+- Oben eine Kachel mit Fortschrittsring: "x von y erledigt", darunter, was noch
+  offen und was davon überfällig ist.
+- Überfälliges steht in seinem Abschnitt in eigener Farbe und fett, ohne das
+  Wort in jeder Zeile. Vorgelesen wird es trotzdem.
+- Neue Aufgaben über einen Plus-Knopf unten rechts.
+- Ein gezeichneter Zweig Vergissmeinnicht steht oben neben den Einstellungen und
+  auf dunklem Grund als App-Icon (`scripts/icon.py`).
 - "Heute nicht" verschiebt nur die laufende Runde und zählt als Aufschub.
 - Erledigen, Abhaken und "Heute nicht" lassen sich rückgängig machen: direkt
   über die Meldung, später über den Haken unter "Erledigt".

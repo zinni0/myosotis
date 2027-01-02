@@ -36,7 +36,8 @@ und in den [Issues](https://github.com/zinni0/myosotis/issues).
   eingeklappt "Wenn noch Luft ist", "Später" und "Erledigt".
 - "Heute nicht" verschiebt nur die laufende Runde auf den nächsten möglichen
   Tag und zählt als Aufschub, die Wiederholung behält ihren Rhythmus.
-- Farben nach dem Vergissmeinnicht, hell oder dunkel wie das System.
+- Farben nach dem Vergissmeinnicht, hell oder dunkel wie das System, dazu ein
+  Zweig als Grafik und App-Icon.
 - Je Aufgabe sichtbar, wie oft sie in den letzten 1 bis 12 Wochen aufgeschoben
   wurde. Zeitraum und Planzeiten stehen in den Einstellungen.
 
