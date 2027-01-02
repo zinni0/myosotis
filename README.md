@@ -88,6 +88,7 @@ dem Rechner werden nur Podman und `make` gebraucht.
 | `make format` | Kotlin-Code formatieren |
 | `make icon` | Zweig und App-Icon aus `scripts/icon.py` neu erzeugen |
 | `make shell` | Shell im Container öffnen |
+| `make emulator` | Debug-APK bauen und im [Emulator](#emulator) installieren |
 | `make pair PAIR_ADDR=IP:PORT` | Handy einmalig per WLAN koppeln |
 | `make install PHONE_ADDR=IP:PORT` | Debug-APK bauen und aufs Handy installieren |
 | `make keystore KEYSTORE=/pfad` | Release-Schlüssel erzeugen, siehe [Releases](#releases) |
@@ -117,6 +118,20 @@ Die Oberfläche lässt sich ohne Handy ansehen: in Android Studio
 eine Datei unter `app/src/main/kotlin/io/github/zinni0/myosotis/app/ui/` öffnen
 (etwa `TaskListScreen.kt`) und auf "Split" oder "Design" umschalten (Compose
 Preview).
+
+### Emulator
+
+`make emulator` startet den Podman-Container `myosotis-emulator` und installiert
+die Debug-APK darin, vorhandene App-Daten bleiben. Vorausgesetzt werden:
+
+- das lokale Image `localhost/myosotis-emulator` mit Android-Emulator, dem
+  System-Image `system-images;android-36;google_apis;x86_64` und den dafür
+  nötigen Bibliotheken. Ein Containerfile dafür liegt noch nicht im Repo.
+- KVM (`/dev/kvm`), eine Grafikkarte (`/dev/dri`) und eine grafische Sitzung mit
+  X11 oder XWayland (`DISPLAY`, `XAUTHORITY`).
+
+Das virtuelle Gerät liegt im Volume `myosotis-emulator-avd`. Nach einem Neustart
+des Rechners legt der Befehl den Container neu an, das Volume bleibt.
 
 Für VS Code mit der Erweiterung "Dev Containers" in den Benutzereinstellungen
 Podman eintragen, dann "Reopen in Container" wählen:

@@ -5,7 +5,7 @@ ANDROID_VOLUME := myosotis-android
 WORKDIR := /workspaces/myosotis
 APK := app/build/outputs/apk/debug/app-debug.apk
 
-.PHONY: check format icon shell image pair install require-pair-addr require-phone-addr
+.PHONY: check format icon emulator shell image pair install require-pair-addr require-phone-addr
 .PHONY: release-apk keystore require-tag require-keystore require-new-keystore
 
 # Im Dev Container laufen die Befehle direkt, sonst in einem Podman-Container.
@@ -57,6 +57,7 @@ check: image
 	$(RUN) ./gradlew --no-daemon build
 	$(RUN) sh scripts/test-make.sh
 	$(RUN) sh scripts/test-release.sh
+	$(RUN) sh scripts/test-emulator.sh
 	$(RUN) python3 scripts/test-icon.py
 
 require-tag:
@@ -80,6 +81,11 @@ format: image
 # Die Grafiken sind eingecheckt, nur nach Änderungen am Skript nötig.
 icon: image
 	$(RUN) python3 -B scripts/icon.py
+
+# Bauen im Dev Container, Starten und Installieren mit dem Podman des Rechners.
+emulator: image
+	$(RUN) ./gradlew --no-daemon :app:assembleDebug
+	PODMAN="$(PODMAN)" sh scripts/emulator.sh "$(APK)"
 
 # Vor "image" aufgeführt, damit eine fehlende Adresse sofort auffällt.
 require-pair-addr:
