@@ -49,7 +49,8 @@ Vorgaben für den Abgleich:
 - Bei unbekanntem Format gibt es keinen Rückfall auf Klartext.
 - Eine alte, echte Version der Datei erkennt die Verschlüsselung (GCM) nicht
   als veraltet (Rollback).
-- Die Einrichtung verlangt eine Mindeststärke des Passworts.
+- Die Einrichtung verlangt ein Passwort mit mindestens 16 Zeichen, gezählt nach
+  der Unicode-Normalisierung (NFC).
 - Nach einem Passwortwechsel bleiben alte Stände im Git-Verlauf mit dem alten
   Passwort lesbar.
 
