@@ -188,3 +188,6 @@ lokalen Daten verloren**. Auch der Rückweg verlangt das Deinstallieren.
 ## Lizenz
 
 [Apache 2.0](LICENSE), Copyright 2026 zinni0
+
+Die Schrift [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope)
+steht unter der [SIL Open Font License 1.1](app/src/main/assets/licenses/Manrope-OFL.txt).

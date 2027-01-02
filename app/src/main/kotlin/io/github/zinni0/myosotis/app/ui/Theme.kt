@@ -20,7 +20,7 @@ fun MyosotisTheme(
     content: @Composable () -> Unit,
 ) {
     val scheme = if (dark) darkColorScheme().with(DARK_PALETTE) else lightColorScheme().with(LIGHT_PALETTE)
-    MaterialTheme(colorScheme = scheme, shapes = SHAPES, content = content)
+    MaterialTheme(colorScheme = scheme, shapes = SHAPES, typography = TYPOGRAPHY, content = content)
 }
 
 private fun ColorScheme.with(palette: Palette): ColorScheme {
