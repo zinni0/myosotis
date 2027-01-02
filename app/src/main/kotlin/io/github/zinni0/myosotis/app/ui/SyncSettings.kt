@@ -58,10 +58,11 @@ fun SyncSettings(
     actions: SyncActions,
 ) {
     var removing by rememberSaveable { mutableStateOf(false) }
+    var resetting by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { actions.load() }
     if (setup == null) return
     SyncStatus(setup)
-    if (setup == SyncSetup.READY) SyncOutcome(report, zone, actions)
+    if (setup == SyncSetup.READY) SyncOutcome(report, zone, actions) { resetting = true }
     FlowRow {
         TextButton(onClick = actions.enter) {
             Text(stringResource(if (setup == SyncSetup.NONE) R.string.sync_set_up else R.string.sync_enter_again))
@@ -72,9 +73,20 @@ fun SyncSettings(
     }
     entry?.let { CredentialsDialog(it, actions) }
     if (removing) {
-        RemoveDialog(onClose = { removing = false }) {
+        ConfirmDialog(R.string.sync_remove_question, R.string.sync_remove, onClose = { removing = false }) {
             removing = false
             actions.remove()
+        }
+    }
+    if (resetting) {
+        ConfirmDialog(
+            R.string.sync_reset_question,
+            R.string.sync_reset_state,
+            R.string.sync_reset_consequences,
+            onClose = { resetting = false },
+        ) {
+            resetting = false
+            actions.resetState()
         }
     }
 }
@@ -97,6 +109,7 @@ private fun SyncOutcome(
     report: SyncReport,
     zone: ZoneId,
     actions: SyncActions,
+    onReset: () -> Unit,
 ) {
     val last = report.record.lastSuccess?.atZone(zone)
     val text =
@@ -108,7 +121,7 @@ private fun SyncOutcome(
     Text(text)
     report.record.failure?.let { ErrorText(stringResource(it.label())) }
     if (report.record.failure == SyncFailure.BASE_DAMAGED) {
-        TextButton(onClick = actions.resetState, enabled = !report.running) {
+        TextButton(onClick = onReset, enabled = !report.running) {
             Text(stringResource(R.string.sync_reset_state))
         }
     }
@@ -118,14 +131,18 @@ private fun SyncOutcome(
 }
 
 @Composable
-private fun RemoveDialog(
+private fun ConfirmDialog(
+    question: Int,
+    confirm: Int,
+    consequences: Int? = null,
     onClose: () -> Unit,
-    onRemove: () -> Unit,
+    onConfirm: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text(stringResource(R.string.sync_remove_question)) },
-        confirmButton = { TextButton(onClick = onRemove) { Text(stringResource(R.string.sync_remove)) } },
+        title = { Text(stringResource(question)) },
+        text = consequences?.let { { Text(stringResource(it)) } },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(confirm)) } },
         dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) } },
     )
 }

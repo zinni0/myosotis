@@ -144,6 +144,8 @@
     <string name="error_sync_local_unreadable">Die Aufgaben auf dem Gerät lassen sich nicht lesen. Es wird nichts verändert.</string>
     <string name="error_sync_base_damaged">Der gemerkte Stand des Abgleichs ist beschädigt.</string>
     <string name="sync_reset_state">Stand zurücksetzen</string>
+    <string name="sync_reset_question">Gemerkten Stand zurücksetzen?</string>
+    <string name="sync_reset_consequences">Gelöschtes kann wieder auftauchen. Wurde eine Aufgabe auf beiden Seiten geändert, gilt die neuere Änderung, die ältere entfällt.</string>
     <string name="error_sync_local_save">Der Abgleich ließ sich auf dem Gerät nicht speichern.</string>
     <string name="error_sync_unexpected">Der Abgleich ist fehlgeschlagen.</string>
 </resources>

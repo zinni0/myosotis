@@ -259,6 +259,21 @@ class AppModelTest {
         }
 
     @Test
+    fun `resetting the damaged state syncs again`() =
+        runBlocking {
+            model.setUpSync("token", SYNC_PASSWORD, SYNC_PASSWORD).await()
+            withTimeout(30_000) { model.state.first { it.syncReport.record.lastSuccess != null } }
+            directory.resolve("sync-base-7.json").writeText("kaputt")
+            model.syncNow()
+            withTimeout(30_000) { model.state.first { it.syncReport.record.failure == SyncFailure.BASE_DAMAGED } }
+
+            model.resetSyncState()
+
+            withTimeout(30_000) { model.state.first { it.syncReport.record.failure == null } }
+            assertEquals(SyncRecord(NOW), state.syncReport.record)
+        }
+
+    @Test
     fun `changes and opening the app ask for a sync`() {
         model.startSync()
         assertEquals(1 to 1, soon to hourly)
