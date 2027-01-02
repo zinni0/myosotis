@@ -76,6 +76,7 @@ data class UiState(
     val time: LocalTime = LocalTime.MIN,
     val zone: ZoneId = ZoneOffset.UTC,
     val undoOffer: UndoOffer? = null,
+    val sync: SyncSetup = SyncSetup.NONE,
 ) {
     val todayList: TodayList get() = todayList(tasks, today.atTime(time), zone)
 
@@ -114,10 +115,16 @@ class AppModel(
     private val setting: WeeksSetting,
     private val memory: EditorMemory,
     private val digest: DigestSetting,
+    private val credentials: CredentialStore,
 ) {
     private val mutableState =
         MutableStateFlow(
-            UiState(editor = memory.editor, weeks = setting.weeks ?: DEFAULT_WEEKS, digestTimes = digest.times),
+            UiState(
+                editor = memory.editor,
+                weeks = setting.weeks ?: DEFAULT_WEEKS,
+                digestTimes = digest.times,
+                sync = credentials.setup(),
+            ),
         )
     val state: StateFlow<UiState> = mutableState.asStateFlow()
 
@@ -138,6 +145,22 @@ class AppModel(
         digest.times = times
         mutableState.update { it.copy(digestTimes = times) }
         refresh()
+    }
+
+    /** Die Eingaben kommen nie in den Zustand. `null` heißt gespeichert. */
+    fun setUpSync(
+        token: String,
+        password: String,
+        repeated: String,
+    ): CredentialProblem? {
+        val problem = credentials.save(token, password, repeated)
+        mutableState.update { it.copy(sync = credentials.setup()) }
+        return problem
+    }
+
+    fun removeSync() {
+        credentials.remove()
+        mutableState.update { it.copy(sync = credentials.setup()) }
     }
 
     fun add() = open(Editor(null, newDraft(now().atZone(zone()).toLocalDate())))

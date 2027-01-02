@@ -39,13 +39,16 @@ class AppModelTest {
     private var clock = NOW
     private val notifications = FakeNotifications()
 
+    private val storage = FakeStorage()
+
     private val model by lazy { newModel() }
 
     private fun newModel(): AppModel {
         val repository = TaskRepository(TaskStore(directory.resolve("tasks.json")))
         val reminders =
             ReminderScheduling(repository, alarms, notifications, FakeMemory(), { ZONE }, digestSetting::times)
-        return AppModel(repository, { clock }, { ZONE }, reminders, setting, editorMemory, digestSetting)
+        val credentials = CredentialStore(FakeBox(), storage)
+        return AppModel(repository, { clock }, { ZONE }, reminders, setting, editorMemory, digestSetting, credentials)
     }
 
     private val state get() = model.state.value
@@ -54,6 +57,21 @@ class AppModelTest {
         model.add()
         model.change(state.editor!!.draft.copy(title = title))
         model.save()
+    }
+
+    @Test
+    fun `sync credentials are set up and removed`() {
+        val password = "p".repeat(MIN_PASSWORD_LENGTH)
+        assertEquals(SyncSetup.NONE, state.sync)
+
+        assertEquals(CredentialProblem.PASSWORDS_DIFFER, model.setUpSync("token", password, "${password}q"))
+        assertEquals(SyncSetup.NONE, state.sync)
+        assertNull(model.setUpSync("token", password, password))
+        assertEquals(SyncSetup.READY, state.sync)
+        assertEquals(SyncSetup.READY, newModel().state.value.sync)
+
+        model.removeSync()
+        assertEquals(SyncSetup.NONE, state.sync)
     }
 
     @Test

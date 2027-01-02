@@ -65,6 +65,7 @@ class ListActions(
     val addSubtask: (String, String) -> Unit = { _, _ -> },
     val weeks: (Int) -> Unit = {},
     val digestTimes: (DigestTimes) -> Unit = {},
+    val sync: SyncActions = SyncActions(),
 )
 
 private val LIST_PADDING = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 8.dp)

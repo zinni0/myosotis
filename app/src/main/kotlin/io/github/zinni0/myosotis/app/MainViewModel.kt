@@ -20,6 +20,7 @@ class MainViewModel(
             application.weeksSetting(),
             savedState.editorMemory(),
             application.digestSetting(),
+            application.credentialStore(),
         )
 }
 

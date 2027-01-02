@@ -2,6 +2,8 @@ package io.github.zinni0.myosotis.app.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -12,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import io.github.zinni0.myosotis.app.Problem
@@ -19,7 +22,7 @@ import io.github.zinni0.myosotis.app.R
 import io.github.zinni0.myosotis.app.UiState
 import io.github.zinni0.myosotis.app.WEEK_CHOICES
 
-/** Uhrzeiten des Tagesplans und Zeitraum der Aufschübe. */
+/** Uhrzeiten des Tagesplans, Zeitraum der Aufschübe und Zugangsdaten für den Abgleich. */
 @Composable
 fun SettingsDialog(
     state: UiState,
@@ -31,10 +34,11 @@ fun SettingsDialog(
         title = { Text(stringResource(R.string.settings)) },
         confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.ok)) } },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (state.problem == Problem.DIGEST_TIMES) ProblemText(state.problem)
                 DigestTimesRow(state.digestTimes, actions.digestTimes)
                 WeeksChoice(state.weeks, actions.weeks)
+                SyncSettings(state.sync, actions.sync)
             }
         },
     )

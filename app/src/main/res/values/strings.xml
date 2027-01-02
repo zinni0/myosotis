@@ -108,4 +108,20 @@
     <string name="again_on">wieder ab %1$s</string>
     <string name="undo_checked">„%1$s“ abgehakt</string>
     <string name="missed_rounds">%1$d× ausgefallen</string>
+    <string name="sync_none">Abgleich: nicht eingerichtet</string>
+    <string name="sync_ready">Abgleich: Zugangsdaten gespeichert</string>
+    <string name="sync_unreadable">Abgleich: Zugangsdaten nicht lesbar, bitte neu eingeben.</string>
+    <string name="sync_set_up">Einrichten</string>
+    <string name="sync_enter_again">Neu eingeben</string>
+    <string name="sync_remove">Entfernen</string>
+    <string name="sync_remove_question">Zugangsdaten entfernen?</string>
+    <string name="sync_title">Abgleich einrichten</string>
+    <string name="sync_token">GitHub-Token (fine-grained)</string>
+    <string name="sync_password">Verschlüsselungspasswort</string>
+    <string name="sync_password_repeat">Passwort wiederholen</string>
+    <string name="sync_password_hint">Mindestens %1$d Zeichen. Ohne das Passwort sind die abgeglichenen Daten verloren.</string>
+    <string name="error_token_missing">Bitte das Token eingeben.</string>
+    <string name="error_password_too_short">Das Passwort braucht mindestens %1$d Zeichen.</string>
+    <string name="error_passwords_differ">Die beiden Passwörter stimmen nicht überein.</string>
+    <string name="error_credentials_save">Die Zugangsdaten ließen sich nicht speichern.</string>
 </resources>
