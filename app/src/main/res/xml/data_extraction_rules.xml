@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Die Zugangsdaten bleiben auf dem Gerät. Den Schlüssel dazu gibt es nur hier. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude
+            domain="sharedpref"
+            path="credentials.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude
+            domain="sharedpref"
+            path="credentials.xml" />
+    </device-transfer>
+</data-extraction-rules>
