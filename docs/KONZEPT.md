@@ -36,6 +36,23 @@ Die App nutzt die GitHub-API mit einem Fine-grained Token, das nur
 `myosotis-daten` lesen und schreiben darf. Es wird auf dem Handy verschlüsselt
 gespeichert und kommt nie in ein Repo.
 
+Die `tasks.json` liegt nur Ende-zu-Ende verschlüsselt im Daten-Repo (AES-256-GCM,
+Schlüssel aus einem Passwort).
+
+- Ist das Passwort verloren und gibt es keine lokale Kopie, sind die Daten
+  verloren.
+- Was ein KI-Werkzeug am PC entschlüsselt liest, geht an dessen Anbieter.
+- Beim Handywechsel braucht es Token und Passwort.
+
+Vorgaben für den Abgleich:
+
+- Bei unbekanntem Format gibt es keinen Rückfall auf Klartext.
+- Eine alte, echte Version der Datei erkennt die Verschlüsselung (GCM) nicht
+  als veraltet (Rollback).
+- Die Einrichtung verlangt eine Mindeststärke des Passworts.
+- Nach einem Passwortwechsel bleiben alte Stände im Git-Verlauf mit dem alten
+  Passwort lesbar.
+
 Grenze: Änderungen vom PC kommen nicht sofort an, sondern beim nächsten
 Abgleich (App-Start und regelmäßig im Hintergrund).
 
@@ -70,8 +87,27 @@ So gibt es die Logik nur einmal, für Handy und PC.
 | `doneAt`, `deletedAt`, `updatedAt` | Status und Zusammenführen |
 | `undo` | Stand vor den letzten Aktionen, für "Rückgängig" |
 
-Beim Zusammenführen gewinnt je Aufgabe der neuere `updatedAt`. Gelöschtes
-bleibt als Markierung erhalten, damit es nicht wieder auftaucht.
+Zusammengeführt wird mit drei Ständen (gemeinsamer Vorfahre, lokal, entfernt),
+zugeordnet über die id, doppelte ids sind ein Fehler. Was nur eine Seite geändert
+hat, gilt; haben beide dasselbe Feld geändert, gewinnt der neuere `updatedAt`.
+Terminstand, Rhythmus samt `once` und Haken eines Unterpunkts zählen je als ein
+Feld, nach einem Wechsel der Art gilt der alte Haken nicht mehr. Die Verläufe
+werden vereinigt, ohne Entferntes zurückzuholen.
+
+Eine Erledigung gewinnt auch gegen neuere Änderungen am Terminstand. Ihre Seite
+bestimmt Termin, Haken der Unterpunkte ohne eigenen Rhythmus und ausgefallene
+Runden. Haben beide erledigt, zählt die weiter fortgeschrittene Runde; bei
+derselben Runde bleibt auch, was danach für die neue abgehakt wurde. Bringen beide
+Seiten eigene Haken mit und ist danach nichts mehr dran, ist die Runde erledigt.
+Eine Grenze: Bei Wiederholung ab Erledigung führen Erledigungen an verschiedenen
+Tagen zu verschiedenen Runden. Ein späterer Haken der früheren Seite geht dann an
+Unterpunkten ohne eigenen Rhythmus verloren, mit eigenem Rhythmus bleibt er in der
+Regel erhalten.
+
+Bearbeiten, auch das Zurücknehmen eines Hakens, gewinnt gegen das Entfernen
+eines Unterpunkts und gegen das Löschen. Gelöschte Aufgaben bleiben als
+Markierung erhalten; eine Aufgabe, die in einem Stand fehlt, bleibt. "Rückgängig"
+bleibt nur, wenn allein eine Seite die Aufgabe geändert hat.
 
 ## Erinnerungen
 Statt vieler einzelner Meldungen gibt es einen Tagesplan.
