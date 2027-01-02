@@ -118,13 +118,15 @@ private fun CredentialsDialog(
         confirmButton = { TextButton(onClick = save, enabled = !saving) { Text(stringResource(R.string.save)) } },
         dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) } },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                // Über den Feldern, damit die Tastatur die Meldung nicht verdeckt.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Außerhalb des scrollbaren Teils, damit die Meldung immer zu sehen ist.
                 CredentialError(problem)
-                SecretField(token, R.string.sync_token)
-                SecretField(password, R.string.sync_password)
-                SecretField(repeated, R.string.sync_password_repeat)
-                Text(stringResource(R.string.sync_password_hint, MIN_PASSWORD_LENGTH))
+                Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+                    SecretField(token, R.string.sync_token)
+                    SecretField(password, R.string.sync_password)
+                    SecretField(repeated, R.string.sync_password_repeat)
+                    Text(stringResource(R.string.sync_password_hint, MIN_PASSWORD_LENGTH))
+                }
             }
         },
     )
@@ -168,7 +170,7 @@ private fun CredentialError(problem: CredentialProblem?) {
                 stringResource(R.string.error_credentials_save)
             }
         }
-    Text(text, color = MaterialTheme.colorScheme.error)
+    ErrorText(text)
 }
 
 @Preview(showBackground = true)

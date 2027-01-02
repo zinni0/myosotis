@@ -36,9 +36,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
@@ -243,7 +245,20 @@ fun ProblemText(problem: Problem?) {
             Problem.DIGEST_TIMES -> R.string.problem_digest_times
             Problem.SYNC_REMOVE_FAILED -> R.string.error_credentials_remove
         }
-    Text(stringResource(text), Modifier.padding(4.dp), color = MaterialTheme.colorScheme.error)
+    ErrorText(stringResource(text), Modifier.padding(4.dp))
+}
+
+/** Wird vorgelesen, sobald die Meldung erscheint. */
+@Composable
+fun ErrorText(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text,
+        modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        color = MaterialTheme.colorScheme.error,
+    )
 }
 
 @Preview(showBackground = true, heightDp = 900)

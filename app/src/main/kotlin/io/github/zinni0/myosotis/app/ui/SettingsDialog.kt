@@ -36,11 +36,14 @@ fun SettingsDialog(
         title = { Text(stringResource(R.string.settings)) },
         confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.ok)) } },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column {
+                // Außerhalb des scrollbaren Teils, damit die Meldung immer zu sehen ist.
                 if (state.problem in SETTINGS_PROBLEMS) ProblemText(state.problem)
-                DigestTimesRow(state.digestTimes, actions.digestTimes)
-                WeeksChoice(state.weeks, actions.weeks)
-                SyncSettings(state.sync, actions.sync)
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    DigestTimesRow(state.digestTimes, actions.digestTimes)
+                    WeeksChoice(state.weeks, actions.weeks)
+                    SyncSettings(state.sync, actions.sync)
+                }
             }
         },
     )
