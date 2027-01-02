@@ -75,6 +75,11 @@
     <string name="overdue">Überfällig</string>
     <string name="today">Heute</string>
     <string name="progress">%1$d von %2$d erledigt</string>
+    <string name="summary_nothing">Nichts für heute</string>
+    <string name="summary_nothing_detail">Keine Aufgaben fällig</string>
+    <string name="summary_all_done">Alles erledigt</string>
+    <string name="summary_open">noch %1$d offen</string>
+    <string name="summary_open_overdue">noch %1$d offen, %2$d überfällig</string>
     <string name="settings">Einstellungen</string>
     <string name="rest_section">Wenn noch Luft ist</string>
     <string name="later_section">Später</string>

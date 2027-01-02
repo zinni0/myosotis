@@ -145,7 +145,9 @@ private fun TodayContent(
         contentPadding = LIST_PADDING,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { TodayHeader(state.today, list, onSettings) }
+        item { TodayHeader(state.today, onSettings) }
+        // Bei unlesbarer Datei wäre "Nichts für heute" falsch.
+        if (state.problem != Problem.UNREADABLE) item { SummaryTile(list) }
         item { ProblemText(state.problem) }
         item { hints() }
         if (state.problem != Problem.UNREADABLE && list.nothingLeft) {
