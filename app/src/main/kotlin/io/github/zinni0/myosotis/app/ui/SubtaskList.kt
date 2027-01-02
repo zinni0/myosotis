@@ -1,5 +1,7 @@
 package io.github.zinni0.myosotis.app.ui
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import io.github.zinni0.myosotis.app.FOLD_MILLIS
 import io.github.zinni0.myosotis.app.R
 import io.github.zinni0.myosotis.app.SubtaskLine
 import io.github.zinni0.myosotis.app.UiState
@@ -41,7 +44,7 @@ fun SubtaskList(
 ) {
     val lines = state.subtaskLines(task)
     val shown = if (expanded) lines else lines.filter { it.state != SubtaskState.AHEAD }
-    Column(Modifier.padding(start = 48.dp, end = 16.dp)) {
+    Column(Modifier.animateContentSize(tween(FOLD_MILLIS)).padding(start = 48.dp, end = 16.dp)) {
         if (shown.isNotEmpty() || expanded) {
             // Abgesetzt in der Farbe des Hintergrunds.
             val inset = MaterialTheme.colorScheme.background
