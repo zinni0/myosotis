@@ -28,7 +28,12 @@ fun MyosotisScreen(
                 addSubtask = model::addSubtask,
                 weeks = model::selectWeeks,
                 digestTimes = model::selectDigestTimes,
-                sync = SyncActions(model::loadSync, model::setUpSync, model::removeSync),
+                sync =
+                    SyncActions(
+                        load = model::loadSync,
+                        setUp = { token, password, repeated -> model.setUpSync(token, password, repeated).await() },
+                        remove = { model.removeSync() },
+                    ),
             )
         TaskListScreen(state, actions, hints)
     } else {

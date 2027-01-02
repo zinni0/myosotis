@@ -4,7 +4,9 @@ import io.github.zinni0.myosotis.app.reminders.ReminderScheduling
 import io.github.zinni0.myosotis.core.DigestTimes
 import io.github.zinni0.myosotis.core.Priority
 import io.github.zinni0.myosotis.core.TaskStore
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -56,7 +58,21 @@ class AppModelTest {
         val reminders =
             ReminderScheduling(repository, alarms, notifications, FakeMemory(), { ZONE }, digestSetting::times)
         val credentials = CredentialStore(box, storage)
-        return AppModel(repository, { clock }, { ZONE }, reminders, setting, editorMemory, digestSetting, credentials)
+        return AppModel(
+            repository,
+            {
+                clock
+            },
+            { ZONE },
+            reminders,
+            setting,
+            editorMemory,
+            digestSetting,
+            credentials,
+            CoroutineScope(
+                Dispatchers.Unconfined,
+            ),
+        )
     }
 
     private val state get() = model.state.value
@@ -75,12 +91,12 @@ class AppModelTest {
             model.loadSync()
             assertEquals(SyncSetup.NONE, state.sync)
 
-            assertEquals(CredentialProblem.PASSWORDS_DIFFER, model.setUpSync("token", password, "${password}q"))
+            assertEquals(CredentialProblem.PASSWORDS_DIFFER, model.setUpSync("token", password, "${password}q").await())
             assertEquals(SyncSetup.NONE, state.sync)
-            assertNull(model.setUpSync("token", password, password))
+            assertNull(model.setUpSync("token", password, password).await())
             assertEquals(SyncSetup.READY, state.sync)
 
-            model.removeSync()
+            model.removeSync().join()
             assertEquals(SyncSetup.NONE, state.sync)
         }
 
@@ -91,9 +107,9 @@ class AppModelTest {
 
         runBlocking {
             assertNull(model.state.value.sync)
-            model.setUpSync("token", password, password)
+            model.setUpSync("token", password, password).await()
             model.loadSync()
-            model.removeSync()
+            model.removeSync().join()
         }
 
         assertTrue(box.threads.isNotEmpty() && storage.threads.isNotEmpty())
@@ -103,16 +119,16 @@ class AppModelTest {
     @Test
     fun `a failed removal of the credentials is reported`() {
         val password = "p".repeat(MIN_PASSWORD_LENGTH)
-        runBlocking { model.setUpSync("token", password, password) }
+        runBlocking { model.setUpSync("token", password, password).await() }
         storage.failing = true
 
-        runBlocking { model.removeSync() }
+        runBlocking { model.removeSync().join() }
         assertTrue(state.syncRemoveFailed)
         assertEquals(SyncSetup.READY, state.sync)
         assertEquals(1, box.keys.size)
 
         storage.failing = false
-        runBlocking { model.removeSync() }
+        runBlocking { model.removeSync().join() }
         assertFalse(state.syncRemoveFailed)
         assertEquals(SyncSetup.NONE, state.sync)
     }
@@ -123,7 +139,7 @@ class AppModelTest {
         model.refresh()
         storage.failing = true
 
-        runBlocking { model.removeSync() }
+        runBlocking { model.removeSync().join() }
 
         assertEquals(Problem.UNREADABLE, state.problem)
         assertTrue(state.syncRemoveFailed)
@@ -134,8 +150,8 @@ class AppModelTest {
         runBlocking {
             val password = "p".repeat(MIN_PASSWORD_LENGTH)
             box.gate = CountDownLatch(1)
-            val save = launch(start = CoroutineStart.UNDISPATCHED) { model.setUpSync("token", password, password) }
-            val remove = launch(start = CoroutineStart.UNDISPATCHED) { model.removeSync() }
+            val save = model.setUpSync("token", password, password)
+            val remove = model.removeSync()
 
             assertFalse(remove.isCompleted)
             box.gate?.countDown()
@@ -143,6 +159,21 @@ class AppModelTest {
 
             assertEquals(SyncSetup.NONE, state.sync)
             assertNull(storage.value)
+        }
+
+    @Test
+    fun `saving finishes although nobody waits for it any more`() =
+        runBlocking {
+            val password = "p".repeat(MIN_PASSWORD_LENGTH)
+            box.gate = CountDownLatch(1)
+            val save = model.setUpSync("token", password, password)
+            val dialog = launch(start = CoroutineStart.UNDISPATCHED) { save.await() }
+
+            dialog.cancel()
+            box.gate?.countDown()
+            save.join()
+
+            assertEquals(SyncSetup.READY, state.sync)
         }
 
     @Test

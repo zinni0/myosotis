@@ -16,11 +16,16 @@ import io.github.zinni0.myosotis.core.missedRounds
 import io.github.zinni0.myosotis.core.postponementCount
 import io.github.zinni0.myosotis.core.startDate
 import io.github.zinni0.myosotis.core.stateOf
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -123,6 +128,8 @@ class AppModel(
     private val memory: EditorMemory,
     private val digest: DigestSetting,
     private val credentials: CredentialStore,
+    /** Lebt länger als die Oberfläche, Speichern und Entfernen laufen darin zu Ende. */
+    private val scope: CoroutineScope,
 ) {
     private val mutableState =
         MutableStateFlow(
@@ -156,23 +163,20 @@ class AppModel(
     suspend fun loadSync() = onSync { showSync() }
 
     /** Die Eingaben kommen nie in den Zustand. `null` heißt gespeichert. */
-    suspend fun setUpSync(
+    fun setUpSync(
         token: String,
         password: String,
         repeated: String,
-    ): CredentialProblem? =
-        onSync {
-            credentials.save(token, password, repeated).also {
-                showSync(
-                    removeFailed =
-                        false.takeIf { _ ->
-                            it == null
-                        },
-                )
+    ): Deferred<CredentialProblem?> =
+        scope.async {
+            onSync {
+                val problem = credentials.save(token, password, repeated)
+                showSync(removeFailed = false.takeIf { problem == null })
+                problem
             }
         }
 
-    suspend fun removeSync() = onSync { showSync(removeFailed = !credentials.remove()) }
+    fun removeSync(): Job = scope.launch { onSync { showSync(removeFailed = !credentials.remove()) } }
 
     private suspend fun <T> onSync(action: () -> T): T = syncMutex.withLock { withContext(Dispatchers.IO) { action() } }
 

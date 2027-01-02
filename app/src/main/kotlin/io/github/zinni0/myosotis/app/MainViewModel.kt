@@ -3,6 +3,7 @@ package io.github.zinni0.myosotis.app
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import java.time.Instant
 import java.time.ZoneId
 
@@ -21,6 +22,7 @@ class MainViewModel(
             savedState.editorMemory(),
             application.digestSetting(),
             application.credentialStore(),
+            viewModelScope,
         )
 }
 

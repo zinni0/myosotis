@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
 class SyncActions(
     val load: suspend () -> Unit = {},
     val setUp: suspend (token: String, password: String, repeated: String) -> CredentialProblem? = { _, _, _ -> null },
-    val remove: suspend () -> Unit = {},
+    val remove: () -> Unit = {},
 )
 
 /** Ob der Abgleich eingerichtet ist. Gespeicherte Werte werden nie angezeigt. */
@@ -45,7 +45,6 @@ fun SyncSettings(
 ) {
     var entering by rememberSaveable { mutableStateOf(false) }
     var removing by rememberSaveable { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { actions.load() }
     if (setup == null) return
     SyncStatus(setup)
@@ -61,7 +60,7 @@ fun SyncSettings(
     if (removing) {
         RemoveDialog(onClose = { removing = false }) {
             removing = false
-            scope.launch { actions.remove() }
+            actions.remove()
         }
     }
 }
