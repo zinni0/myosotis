@@ -118,7 +118,8 @@ data class Subtask(
     val doneAt: Instant? = null,
     /**
      * Haken davor, damit ein versehentlicher ihn nicht verliert. Beim Zusammenführen auch der,
-     * den ein Rundenabschluss bei einem geretteten Unterpunkt geleert hat, siehe [merge].
+     * den ein Rundenabschluss bei einem geretteten Unterpunkt geleert hat. Schließt erst
+     * das Zusammenführen die Runde ab, gilt das für alle ohne eigenen Rhythmus, siehe [merge].
      */
     val previousDoneAt: Instant? = null,
     /** Offen aus der letzten Runde. */
