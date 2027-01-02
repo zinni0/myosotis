@@ -1,0 +1,267 @@
+package io.github.zinni0.myosotis.core
+
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+import java.time.Instant
+import java.time.ZoneOffset
+import kotlin.io.path.readText
+import kotlin.io.path.writeText
+
+private val PASSWORD = "correct horse battery".toCharArray()
+private val LATER = Instant.parse("2026-02-01T00:00:00Z")
+
+class SyncTest {
+    @TempDir
+    lateinit var directory: Path
+
+    private val remote = FakeRemote()
+    private val phone by lazy { Device("phone") }
+
+    private inner class Device(
+        name: String,
+        var password: CharArray = PASSWORD,
+    ) : LocalTasks {
+        var tasks = emptyList<Task>()
+        var beforeUpdate: () -> Unit = {}
+        var failingUpdate = false
+        val baseFile: Path = directory.resolve("$name.json")
+
+        override fun read() = tasks
+
+        override fun update(change: (List<Task>) -> List<Task>) {
+            beforeUpdate()
+            if (failingUpdate) throw SyncException(SyncFailure.LOCAL_SAVE_FAILED)
+            tasks = change(tasks)
+        }
+
+        fun sync() = Sync(remote, this, TaskStore(baseFile), ZoneOffset.UTC).run(password)
+
+        fun base() = TaskStore(baseFile).load()
+
+        fun change(
+            id: String,
+            change: (Task) -> Task,
+        ) {
+            tasks = tasks.map { if (it.id == id) change(it).copy(updatedAt = LATER) else it }
+        }
+
+        fun delete(id: String) = change(id) { it.copy(deletedAt = LATER) }
+    }
+
+    private fun named(id: String) = task().copy(id = id, title = id)
+
+    private fun remoteTasks() = TaskJson.decode(TaskCipher.decrypt(remote.content!!, PASSWORD).decodeToString())
+
+    private fun seal(text: String) = TaskCipher.encrypt(text.toByteArray(), PASSWORD)
+
+    private fun failure(device: Device) = assertThrows(SyncException::class.java) { device.sync() }.failure
+
+    @Test
+    fun `a missing file is created, encrypted`() {
+        phone.tasks = listOf(named("a"))
+
+        phone.sync()
+
+        assertEquals(phone.tasks, remoteTasks())
+        assertEquals(phone.tasks, phone.base())
+        assertFalse(remote.content!!.decodeToString().contains("title"))
+    }
+
+    @Test
+    fun `an empty state creates the file too`() {
+        phone.sync()
+
+        assertEquals(emptyList<Task>(), remoteTasks())
+    }
+
+    @Test
+    fun `a fresh installation gets the tasks back without deleting any`() {
+        phone.tasks = listOf(named("a"), named("b"))
+        phone.sync()
+        phone.delete("b")
+        phone.sync()
+
+        val fresh = Device("fresh")
+        fresh.tasks = listOf(named("c"))
+        fresh.sync()
+
+        assertEquals(setOf("a", "b", "c"), fresh.tasks.map { it.id }.toSet())
+        assertNull(fresh.tasks.first { it.id == "a" }.deletedAt)
+        assertNotNull(fresh.tasks.first { it.id == "b" }.deletedAt)
+        assertEquals(fresh.tasks, remoteTasks())
+    }
+
+    @Test
+    fun `changes of both sides and deletions arrive`() {
+        val laptop = Device("laptop")
+        phone.tasks = listOf(named("a"), named("b"))
+        phone.sync()
+        laptop.sync()
+
+        laptop.change("a") { it.copy(title = "vom PC") }
+        laptop.sync()
+        phone.delete("b")
+        phone.sync()
+        laptop.sync()
+
+        assertEquals(phone.tasks, laptop.tasks)
+        assertEquals("vom PC", phone.tasks.first { it.id == "a" }.title)
+        assertNotNull(laptop.tasks.first { it.id == "b" }.deletedAt)
+    }
+
+    @Test
+    fun `nothing is uploaded without a change`() {
+        phone.tasks = listOf(named("a"))
+        phone.sync()
+        phone.sync()
+
+        assertEquals(1, remote.writes)
+    }
+
+    @Test
+    fun `a change in between is fetched and merged`() {
+        phone.tasks = listOf(named("a"))
+        remote.beforeWrite = {
+            remote.beforeWrite = {}
+            remote.put(seal(TaskJson.encode(listOf(named("b")))))
+        }
+
+        phone.sync()
+
+        assertEquals(setOf("a", "b"), remoteTasks().map { it.id }.toSet())
+        assertEquals(setOf("a", "b"), phone.tasks.map { it.id }.toSet())
+    }
+
+    @Test
+    fun `it gives up after too many conflicts`() {
+        phone.tasks = listOf(named("a"))
+        var others = 0
+        remote.beforeWrite = { remote.put(seal(TaskJson.encode(listOf(named("x${others++}"))))) }
+
+        assertEquals(SyncFailure.CONFLICT, failure(phone))
+        assertEquals(5, others)
+        assertEquals(listOf(named("a")), phone.tasks)
+        assertEquals(emptyList<Task>(), phone.base())
+    }
+
+    @Test
+    fun `changes made while syncing are kept and uploaded next time`() {
+        phone.tasks = listOf(named("a"), named("b"))
+        phone.sync()
+        Device("laptop").apply {
+            sync()
+            change("a") { it.copy(title = "vom PC") }
+            sync()
+        }
+        phone.beforeUpdate = {
+            phone.beforeUpdate = {}
+            phone.delete("b")
+            phone.tasks += named("c")
+        }
+
+        phone.sync()
+
+        assertEquals(listOf("vom PC", "b", "c"), phone.tasks.map { it.title })
+        assertNotNull(phone.tasks[1].deletedAt)
+        phone.sync()
+        assertEquals(phone.tasks, remoteTasks())
+    }
+
+    @Test
+    fun `an abort after the upload loses nothing and revives no deletion`() {
+        val laptop = Device("laptop")
+        phone.tasks = listOf(named("a"))
+        phone.sync()
+        laptop.sync()
+        laptop.tasks += named("pc")
+        laptop.sync()
+        phone.tasks += named("handy")
+        phone.delete("a")
+        phone.failingUpdate = true
+
+        assertEquals(SyncFailure.LOCAL_SAVE_FAILED, failure(phone))
+        phone.failingUpdate = false
+        // Was vor dem Abbruch hochgeladen wurde, lässt sich weiter löschen.
+        phone.delete("handy")
+        phone.sync()
+
+        assertEquals(setOf("a", "pc", "handy"), phone.tasks.map { it.id }.toSet())
+        assertNotNull(phone.tasks.first { it.id == "a" }.deletedAt)
+        assertNotNull(phone.tasks.first { it.id == "handy" }.deletedAt)
+        assertNull(phone.tasks.first { it.id == "pc" }.deletedAt)
+    }
+
+    @Test
+    fun `an abort after taking over the result keeps later deletions`() {
+        val laptop = Device("laptop")
+        laptop.tasks = listOf(named("pc"))
+        laptop.sync()
+        // Bricht ab, nachdem lokal gespeichert ist, aber bevor der Stand gemerkt wird.
+        val aborting =
+            object : LocalTasks by phone {
+                override fun update(change: (List<Task>) -> List<Task>) {
+                    phone.update(change)
+                    throw SyncException(SyncFailure.LOCAL_SAVE_FAILED)
+                }
+            }
+        assertThrows(SyncException::class.java) {
+            Sync(remote, aborting, TaskStore(phone.baseFile), ZoneOffset.UTC).run(PASSWORD)
+        }
+
+        phone.delete("pc")
+        phone.sync()
+
+        assertNotNull(remoteTasks().single().deletedAt)
+        assertNotNull(phone.tasks.single().deletedAt)
+    }
+
+    private fun assertUntouched(
+        content: ByteArray,
+        expected: SyncFailure,
+    ) {
+        remote.put(content)
+        phone.tasks = listOf(named("a"))
+
+        assertEquals(expected, failure(phone))
+        assertArrayEquals(content, remote.content)
+        assertEquals(0, remote.writes)
+        assertEquals(listOf(named("a")), phone.tasks)
+    }
+
+    @Test
+    fun `a wrong password overwrites nothing`() {
+        phone.password = "wrong horse battery".toCharArray()
+
+        assertUntouched(seal(TaskJson.encode(emptyList())), SyncFailure.UNDECRYPTABLE)
+    }
+
+    @Test
+    fun `plaintext is not overwritten`() = assertUntouched("{}".toByteArray(), SyncFailure.UNKNOWN_FORMAT)
+
+    @Test
+    fun `a newer format is not overwritten`() =
+        assertUntouched(seal("""{"version":2,"tasks":[],"neu":1}"""), SyncFailure.NEWER_FORMAT)
+
+    @Test
+    fun `a damaged content is not overwritten`() = assertUntouched(seal("kaputt"), SyncFailure.DAMAGED)
+
+    @Test
+    fun `duplicate ids are not overwritten`() =
+        assertUntouched(seal(TaskJson.encode(listOf(named("b"), named("b")))), SyncFailure.DAMAGED)
+
+    @Test
+    fun `an unreadable common state stops the sync and stays`() {
+        phone.baseFile.writeText("kaputt")
+
+        assertEquals(SyncFailure.LOCAL_UNREADABLE, failure(phone))
+        assertEquals("kaputt", phone.baseFile.readText())
+        assertEquals(0, remote.writes)
+    }
+}
