@@ -10,11 +10,13 @@ import io.github.zinni0.myosotis.core.TaskStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -183,12 +185,16 @@ class AppModelTest {
     fun `removing waits for a running save`() =
         runBlocking {
             val password = "p".repeat(MIN_PASSWORD_LENGTH)
-            box.gate = CountDownLatch(1)
+            // Hält das Speichern außerhalb der Sperre des CredentialStore an, nur der syncMutex schützt hier.
+            val gate = CountDownLatch(1)
+            syncMemory.gate = gate
             val save = model.setUpSync("token", password, password)
+            while (syncMemory.gate != null) delay(1)
             val remove = model.removeSync()
 
-            assertFalse(remove.isCompleted)
-            box.gate?.countDown()
+            assertNull(withTimeoutOrNull(500) { remove.join() })
+            assertNotNull(storage.value)
+            gate.countDown()
             joinAll(save, remove)
 
             assertEquals(SyncSetup.NONE, state.sync)
