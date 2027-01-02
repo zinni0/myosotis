@@ -104,8 +104,9 @@ N = 99. MINOR und PATCH reichen bis 99, N von 1 bis 98.
 
 ### Schlüssel einrichten (einmalig)
 
-1. Schlüssel außerhalb des Repos erzeugen. Das Passwort wird abgefragt, eine
-   vorhandene Datei wird nie überschrieben.
+1. Schlüssel außerhalb des Repos erzeugen, auf dem Rechner selbst und nicht im
+   Dev Container: Dort geht die Datei beim Neubau des Containers verloren. Das
+   Passwort wird abgefragt, eine vorhandene Datei wird nie überschrieben.
 
    ```sh
    mkdir -p -m 700 "$HOME/myosotis-schluessel"
@@ -121,7 +122,9 @@ N = 99. MINOR und PATCH reichen bis 99, N von 1 bis 98.
 ### Release erstellen
 
 Der Tag muss auf einem Stand des Branches selbst liegen (etwa dem Merge eines
-Pull Requests) und neuer sein als alle vorhandenen Versionen.
+Pull Requests). Ein neuer Tag muss neuer sein als alle vorhandenen `v*`-Tags.
+Ein versehentlich zu hoher Tag blockiert deshalb alle folgenden, bis er lokal
+und auf GitHub gelöscht ist.
 
 ```sh
 git switch develop && git pull
@@ -129,7 +132,9 @@ git tag v0.1.0-beta.1
 git push origin v0.1.0-beta.1
 ```
 
-Für ein finales Release genauso auf `main` mit `vX.Y.Z`. Der Workflow
+Ein finales Release `vX.Y.Z` erst taggen, nachdem `develop` nach `main` gemergt
+ist, dann genauso auf `main`. Auf einem Stand ohne den Workflow passiert nichts,
+auch ohne Meldung. Der Workflow
 `release` prüft Tag und Branch, führt `make check` aus, baut und signiert die
 APK, prüft die Signatur und veröffentlicht sie.
 
