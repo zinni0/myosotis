@@ -61,6 +61,8 @@ data class Editor(
     val id: String?,
     val draft: TaskDraft,
     val showErrors: Boolean = false,
+    /** Stand beim Öffnen, `null` bei einer neuen Aufgabe. */
+    val original: TaskDraft? = null,
 )
 
 /** Der offene Dialog für die Zugangsdaten, ohne die Eingaben. */
@@ -251,7 +253,8 @@ class AppModel(
 
     fun edit(id: String) {
         val task = state.value.tasks.find { it.id == id } ?: return
-        open(Editor(id, task.toDraft()))
+        val draft = task.toDraft()
+        open(Editor(id, draft, original = draft))
     }
 
     fun change(draft: TaskDraft) {
@@ -265,7 +268,7 @@ class AppModel(
         val editor = state.value.editor ?: return
         if (editor.draft.errors().isNotEmpty()) {
             open(editor.copy(showErrors = true))
-        } else if (write(editor.id) { it.save(editor.id, editor.draft, now()) }) {
+        } else if (write(editor.id) { it.save(editor.id, editor.draft, now(), editor.original) }) {
             close()
         }
     }

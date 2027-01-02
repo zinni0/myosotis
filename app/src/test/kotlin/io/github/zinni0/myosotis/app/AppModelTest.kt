@@ -269,6 +269,20 @@ class AppModelTest {
     }
 
     @Test
+    fun `saving the editor keeps what the sync changed meanwhile`() {
+        addTask("alt")
+        val id = state.tasks.single().id
+        model.edit(id)
+        TaskRepository(TaskStore(directory.resolve("tasks.json")))
+            .update { tasks -> tasks.map { it.copy(title = "vom PC") } }
+
+        model.change(state.editor!!.draft.copy(notes = "vom Handy"))
+        model.save()
+
+        assertEquals("vom PC" to "vom Handy", state.tasks.single().let { it.title to it.notes })
+    }
+
+    @Test
     fun `a task can be added, edited, completed and deleted`() {
         addTask("neu")
         val id = state.tasks.single().id
