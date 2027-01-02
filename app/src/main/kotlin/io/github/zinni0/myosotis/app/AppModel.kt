@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
@@ -128,6 +130,9 @@ class AppModel(
         )
     val state: StateFlow<UiState> = mutableState.asStateFlow()
 
+    /** Nacheinander, damit kein älterer Stand des Abgleichs einen neueren überschreibt. */
+    private val syncMutex = Mutex()
+
     fun refresh() {
         if (show(repository.read())) reminders.replan(now())
     }
@@ -148,7 +153,7 @@ class AppModel(
     }
 
     /** Keystore und Ablage blockieren, die Zugriffe darauf laufen deshalb im Hintergrund. */
-    suspend fun loadSync() = withContext(Dispatchers.IO) { showSync() }
+    suspend fun loadSync() = onSync { showSync() }
 
     /** Die Eingaben kommen nie in den Zustand. `null` heißt gespeichert. */
     suspend fun setUpSync(
@@ -156,7 +161,7 @@ class AppModel(
         password: String,
         repeated: String,
     ): CredentialProblem? =
-        withContext(Dispatchers.IO) {
+        onSync {
             credentials.save(token, password, repeated).also {
                 showSync(
                     removeFailed =
@@ -167,7 +172,9 @@ class AppModel(
             }
         }
 
-    suspend fun removeSync() = withContext(Dispatchers.IO) { showSync(removeFailed = !credentials.remove()) }
+    suspend fun removeSync() = onSync { showSync(removeFailed = !credentials.remove()) }
+
+    private suspend fun <T> onSync(action: () -> T): T = syncMutex.withLock { withContext(Dispatchers.IO) { action() } }
 
     private fun showSync(removeFailed: Boolean? = null) {
         val setup = credentials.setup()

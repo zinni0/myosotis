@@ -1,10 +1,15 @@
 package io.github.zinni0.myosotis.app
 
+import java.util.concurrent.CountDownLatch
+
 /** Statt des Keystores: je Schlüssel umkehrbar verfälscht. */
 class FakeBox : SecretBox {
     val keys = mutableMapOf<String, Int>()
     var broken = false
     val threads = mutableSetOf<Thread>()
+
+    /** Hält das Verschlüsseln an, bis er geöffnet wird. */
+    var gate: CountDownLatch? = null
     private var created = 0
 
     override fun seal(
@@ -12,6 +17,7 @@ class FakeBox : SecretBox {
         plain: ByteArray,
     ): ByteArray? {
         threads += Thread.currentThread()
+        gate?.await()
         val key = ++created
         keys[alias] = key
         return if (broken) null else byteArrayOf(key.toByte()) + flip(plain, key)

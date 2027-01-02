@@ -4,6 +4,9 @@ import io.github.zinni0.myosotis.app.reminders.ReminderScheduling
 import io.github.zinni0.myosotis.core.DigestTimes
 import io.github.zinni0.myosotis.core.Priority
 import io.github.zinni0.myosotis.core.TaskStore
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -16,6 +19,7 @@ import java.nio.file.Path
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalTime
+import java.util.concurrent.CountDownLatch
 import kotlin.io.path.deleteExisting
 import kotlin.io.path.writeText
 
@@ -124,6 +128,22 @@ class AppModelTest {
         assertEquals(Problem.UNREADABLE, state.problem)
         assertTrue(state.syncRemoveFailed)
     }
+
+    @Test
+    fun `removing waits for a running save`() =
+        runBlocking {
+            val password = "p".repeat(MIN_PASSWORD_LENGTH)
+            box.gate = CountDownLatch(1)
+            val save = launch(start = CoroutineStart.UNDISPATCHED) { model.setUpSync("token", password, password) }
+            val remove = launch(start = CoroutineStart.UNDISPATCHED) { model.removeSync() }
+
+            assertFalse(remove.isCompleted)
+            box.gate?.countDown()
+            joinAll(save, remove)
+
+            assertEquals(SyncSetup.NONE, state.sync)
+            assertNull(storage.value)
+        }
 
     @Test
     fun `a task can be added, edited, completed and deleted`() {
