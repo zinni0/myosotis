@@ -1,6 +1,7 @@
 package io.github.zinni0.myosotis.app
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.w3c.dom.Element
 import java.io.File
@@ -31,16 +32,24 @@ class ManifestTest {
         }
     }
 
+    @Test
+    fun `the sync may use the network, but only encrypted`() {
+        val permissions = document(MANIFEST).getElementsByTagName("uses-permission")
+        val names = (0 until permissions.length).map { (permissions.item(it) as Element).getAttribute("android:name") }
+
+        assertTrue("android.permission.INTERNET" in names)
+        assertEquals("", element(MANIFEST, "application").getAttribute("android:usesCleartextTraffic"))
+    }
+
     private fun activity() = element(MANIFEST, "activity")
 
     private fun element(
         path: String,
         tag: String,
-    ): Element {
-        // Tests laufen im Modulverzeichnis.
-        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File(path))
-        return document.getElementsByTagName(tag).item(0) as Element
-    }
+    ): Element = document(path).getElementsByTagName(tag).item(0) as Element
+
+    // Tests laufen im Modulverzeichnis.
+    private fun document(path: String) = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File(path))
 }
 
 private const val MANIFEST = "src/main/AndroidManifest.xml"
