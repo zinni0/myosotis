@@ -117,4 +117,23 @@ expect_failure "Keystore fehlt" build v0.1.0 "$work/fehlt.p12"
 unset MYOSOTIS_KEYSTORE_PASSWORD
 expect_failure "Passwort fehlt" build v0.1.0 "$work/alt.p12" </dev/null
 
+# Veröffentlichen mit einem nachgestellten gh.
+printf '#!/bin/sh\necho "$*"\n' >"$work/gh"
+chmod +x "$work/gh"
+PATH=$work:$PATH
+cd "$work"
+expect_failure "APK fehlt" publish v0.1.0
+mkdir -p build/release
+: >build/release/myosotis-0.1.0.apk
+: >build/release/myosotis-0.1.0-beta.1.apk
+options="--verify-tag --title"
+output=$(sh "$script" publish v0.1.0)
+[ "$output" = "release create v0.1.0 build/release/myosotis-0.1.0.apk $options v0.1.0 --generate-notes" ] ||
+    fail "publish v0.1.0 ruft auf: $output"
+output=$(sh "$script" publish v0.1.0-beta.1)
+case $output in
+    *"myosotis-0.1.0-beta.1.apk"*"--prerelease") ;;
+    *) fail "publish v0.1.0-beta.1 ruft auf: $output" ;;
+esac
+
 echo "release.sh: ok"

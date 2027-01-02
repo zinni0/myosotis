@@ -6,6 +6,7 @@
 #   release.sh keystore PFAD ANZEIGE     erzeugt den Keystore, nie über eine Datei
 #   release.sh build TAG KEYSTORE        baut die signierte APK nach build/release/
 #   release.sh verify APK                prüft die Signatur
+#   release.sh publish TAG               veröffentlicht die gebaute APK mit gh
 set -eu
 
 fail() {
@@ -153,6 +154,18 @@ build_apk() {
     cp "$apk" "build/release/myosotis-${version% *}.apk"
 }
 
+# In build/release/ legt nur build_apk etwas ab, nach bestandener Signaturprüfung.
+publish_release() {
+    version=$(release_version "$1")
+    apk=build/release/myosotis-${version% *}.apk
+    [ -f "$apk" ] || fail "APK fehlt: $apk"
+    set -- "$1" "$apk" --verify-tag --title "$1" --generate-notes
+    case $1 in
+        *-beta.*) set -- "$@" --prerelease ;;
+    esac
+    gh release create "$@"
+}
+
 case ${1:-} in
     version) release_version "${2:-}" ;;
     check)
@@ -164,5 +177,6 @@ case ${1:-} in
     keystore) create_keystore "$2" "$3" ;;
     build) build_apk "${2:-}" "${3:-}" ;;
     verify) verify_apk "${2:-}" ;;
+    publish) publish_release "${2:-}" ;;
     *) fail "Unbekannter Aufruf, siehe Kopf von release.sh" ;;
 esac
