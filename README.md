@@ -66,9 +66,14 @@ Format, beschädigt), wird nie überschrieben.
   nach einer Rückfrage "Stand zurücksetzen" an. Aufgaben bleiben erhalten, aber
   Gelöschtes kann wiederkommen, und wurde eine Aufgabe auf beiden Seiten
   geändert, gilt die neuere Änderung, die ältere entfällt.
-- Neues Passwort: erst `tasks.json` im Daten-Repo löschen, dann auf dem Gerät mit
-  den aktuellsten Aufgaben neu eingeben, danach auf den übrigen. Auch dabei wird
-  nichts gelöscht, Gelöschtes kann wieder auftauchen.
+- Neues Passwort:
+  1. Auf allen Geräten einmal abgleichen, dann den Abgleich dort mit "Entfernen"
+     ausschalten. Ein Gerät mit dem alten Passwort legt die Datei sonst wieder an.
+  2. `tasks.json` im Daten-Repo löschen.
+  3. Auf dem Gerät mit den aktuellsten Aufgaben Token und neues Passwort
+     eingeben, danach auf den übrigen.
+
+  Auch dabei wird nichts gelöscht, Gelöschtes kann wieder auftauchen.
 
 ## Entwicklung
 
