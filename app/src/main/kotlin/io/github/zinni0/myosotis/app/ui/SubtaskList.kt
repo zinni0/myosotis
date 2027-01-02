@@ -74,20 +74,12 @@ private fun SubtaskRow(
     state: UiState,
     actions: ListActions,
 ) {
-    val checked = line.state == SubtaskState.CHECKED
-    val label = stringResource(if (checked) R.string.reopen_task else R.string.check_task, line.subtask.title)
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    val check = subtaskCheck(taskId, line, actions)
+    val label = stringResource(if (check.checked) R.string.reopen_task else R.string.check_task)
+    Row(Modifier.fillMaxWidth().checks(check, label), verticalAlignment = Alignment.CenterVertically) {
         CheckSquare(
-            label = label,
-            checked = checked,
-            enabled = checked || line.canCheck,
-            onToggle = {
-                if (checked) {
-                    actions.uncheckSubtask(taskId, line.subtask.id)
-                } else {
-                    actions.checkSubtask(taskId, line.subtask.id)
-                }
-            },
+            checked = check.checked,
+            enabled = check.enabled,
             size = 18.dp,
             corner = 6.dp,
             outline = MaterialTheme.colorScheme.onSurfaceVariant,

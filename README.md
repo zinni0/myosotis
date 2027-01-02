@@ -30,6 +30,7 @@ und in den [Issues](https://github.com/zinni0/myosotis/issues).
   direkt an der Aufgabe hinzufügen. Der letzte fällige Haken erledigt die Runde.
 - Ausgefallene Runden werden je Aufgabe und Unterpunkt gezählt, die Aufgabe
   steht trotzdem nur einmal da.
+- Ein Tipp auf die Zeile hakt ab, bearbeitet wird über das Menü der Aufgabe.
 - Erledigen, Abhaken und "Heute nicht" lassen sich rückgängig machen, auch
   nach einem Neustart.
 - Startseite "Heute" mit Fortschritt: Überfällig, Heute (höchstens fünf),

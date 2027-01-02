@@ -227,11 +227,14 @@ Regenwarnung, solange draußen Wäsche hängt, und Hinweis auf gute Waschtage.
 - Überfälliges steht in seinem Abschnitt in eigener Farbe und fett, ohne das
   Wort in jeder Zeile. Vorgelesen wird es trotzdem.
 - Neue Aufgaben über einen Plus-Knopf unten rechts.
+- Ein Tipp auf eine Aufgaben- oder Unterpunktzeile hakt ab oder nimmt den Haken
+  zurück. Bearbeitet wird über das Menü der Aufgabe, Unterpunkte mit ihr.
+- Auf- und Zuklappen ist kurz animiert, ohne Systemanimationen ohne Bewegung.
 - Ein gezeichneter Zweig Vergissmeinnicht steht oben neben den Einstellungen und
   auf dunklem Grund als App-Icon (`scripts/icon.py`).
 - "Heute nicht" verschiebt nur die laufende Runde und zählt als Aufschub.
 - Erledigen, Abhaken und "Heute nicht" lassen sich rückgängig machen: direkt
-  über die Meldung, später über den Haken unter "Erledigt".
+  über die Meldung, später über die Zeile unter "Erledigt".
 
 ## Aufschieben
 Je Aufgabe ist sichtbar, wie oft sie in den letzten x Wochen aufgeschoben
