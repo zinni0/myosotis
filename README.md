@@ -6,9 +6,9 @@ ohne Kosten.
 
 Myosotis ist das Vergissmeinnicht.
 
-Stand: Erste Version der App, noch ohne Abgleich. Die Aufgaben liegen nur auf
-dem Handy und gehen beim Deinstallieren verloren. Das Kommandozeilenwerkzeug hat
-noch keine Befehle. Was geplant ist, steht in [docs/KONZEPT.md](docs/KONZEPT.md)
+Stand: Erste Version der App. Ohne eingerichteten [Abgleich](#abgleich) liegen
+die Aufgaben nur auf dem Handy und gehen beim Deinstallieren verloren. Das
+Kommandozeilenwerkzeug hat noch keine Befehle. Was geplant ist, steht in [docs/KONZEPT.md](docs/KONZEPT.md)
 und in den [Issues](https://github.com/zinni0/myosotis/issues).
 
 ## Die App
@@ -39,6 +39,32 @@ und in den [Issues](https://github.com/zinni0/myosotis/issues).
 - Farben nach dem Vergissmeinnicht, hell oder dunkel wie das System.
 - Je Aufgabe sichtbar, wie oft sie in den letzten 1 bis 12 Wochen aufgeschoben
   wurde. Zeitraum und Planzeiten stehen in den Einstellungen.
+
+## Abgleich
+
+Die Aufgaben werden Ende-zu-Ende verschlüsselt als `tasks.json` in ein eigenes
+privates GitHub-Repo gelegt und von dort mit dem Gerät zusammengeführt.
+
+1. Auf GitHub ein **privates** Repo `myosotis-daten` anlegen, leer genügt.
+2. Ein [Fine-grained Token](https://github.com/settings/personal-access-tokens/new)
+   erzeugen, nur für dieses Repo, mit "Contents: Read and write". Es läuft ab und
+   muss dann neu eingegeben werden.
+3. In der App unter Einstellungen, "Abgleich", Token und ein Passwort mit
+   mindestens 16 Zeichen eingeben. Beides im Passwortmanager sichern.
+
+Abgeglichen wird beim Öffnen der App, kurz nach Änderungen und stündlich, sobald
+Netz da ist, oder mit "Jetzt abgleichen". Dort steht auch, wann es zuletzt
+gelungen ist und woran es sonst liegt. Ist das Repo nicht privat, wird nichts
+hochgeladen. Eine Datei, die sich nicht lesen lässt (anderes Passwort, neueres
+Format, beschädigt), wird nie überschrieben.
+
+- Neues Handy: App installieren, Token und dasselbe Passwort eingeben, die
+  Aufgaben kommen zurück.
+- Werden die Zugangsdaten neu eingegeben, beginnt der Abgleich ohne gemerkten
+  Stand: Nichts wird gelöscht, dafür kann etwas, das seit dem letzten Abgleich
+  nur auf einer Seite gelöscht wurde, wieder auftauchen.
+- Neues Passwort: erst `tasks.json` im Daten-Repo löschen, dann auf dem Gerät mit
+  den Aufgaben neu eingeben.
 
 ## Entwicklung
 

@@ -44,6 +44,23 @@ Schlüssel aus einem Passwort).
 - Was ein KI-Werkzeug am PC entschlüsselt liest, geht an dessen Anbieter.
 - Beim Handywechsel braucht es Token und Passwort.
 
+Ablauf: Datei holen, entschlüsseln, gegen den letzten gemeinsamen Stand auf dem
+Gerät zusammenführen (siehe [Datenmodell](#datenmodell-entwurf)), verschlüsselt
+hochladen, Ergebnis lokal übernehmen. Wurde die Datei inzwischen geändert (`sha`),
+beginnt es von vorn, höchstens fünfmal. Was sich währenddessen lokal ändert,
+bleibt. Vor dem Übernehmen wird vorgemerkt, was neu und auf beiden Seiten gleich
+ist, damit nach einem Abbruch nichts verloren geht.
+
+- Zeitpunkte: beim Öffnen, kurz nach Änderungen, stündlich (WorkManager, nur mit
+  Netz) und auf Knopfdruck.
+- Nur HTTPS an `api.github.com`, ohne Weiterleitungen, Datei höchstens 10 MB. Der
+  Besitzer des Repos ergibt sich aus dem Token.
+- Ist das Daten-Repo nicht privat, wird weder gelesen noch hochgeladen.
+- Eine Datei, die sich nicht lesen lässt (falsches Passwort, neueres Format,
+  beschädigt), wird nie überschrieben, lokal wie im Daten-Repo.
+- Der gemeinsame Stand gehört zu den gespeicherten Zugangsdaten. Werden sie neu
+  eingegeben oder entfernt, beginnt er leer, er führt dann zu keinen Löschungen.
+
 Vorgaben für den Abgleich:
 
 - Bei unbekanntem Format gibt es keinen Rückfall auf Klartext.
