@@ -1,8 +1,10 @@
 package io.github.zinni0.myosotis.app.ui
 
 import android.content.res.Configuration
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.FloatingActionButton
@@ -50,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.zinni0.myosotis.app.FOLD_MILLIS
 import io.github.zinni0.myosotis.app.Problem
 import io.github.zinni0.myosotis.app.R
 import io.github.zinni0.myosotis.app.UiState
@@ -57,6 +61,7 @@ import io.github.zinni0.myosotis.app.UndoKind
 import io.github.zinni0.myosotis.app.UndoOffer
 import io.github.zinni0.myosotis.core.DigestTimes
 import io.github.zinni0.myosotis.core.Task
+import kotlinx.coroutines.delay
 
 class ListActions(
     val add: () -> Unit = {},
@@ -147,23 +152,36 @@ private fun TodayContent(
     var showRest by rememberSaveable { mutableStateOf(false) }
     var showLater by rememberSaveable { mutableStateOf(false) }
     var showDone by rememberSaveable { mutableStateOf(false) }
+    // Nur beim Auf- und Zuklappen gleiten Zeilen, sonst hinkten sie wachsenden Kacheln hinterher.
+    var folding by remember { mutableStateOf(false) }
+    LaunchedEffect(showRest, showLater, showDone) {
+        delay(FOLD_MILLIS.toLong())
+        folding = false
+    }
+    val toggle = { change: () -> Unit ->
+        folding = true
+        change()
+    }
     val list = state.todayList
     LazyColumn(
         modifier.fillMaxSize(),
         contentPadding = LIST_PADDING,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { Top(state, hints, onSettings) }
+        // Feste Schlüssel, damit Einträge beim Klappen darunter wiedererkannt werden.
+        item(key = "top") { Top(state, hints, onSettings) }
         // Dass für heute nichts offen ist, sagt schon die Kachel.
         if (state.problem != Problem.UNREADABLE && state.tasks.isEmpty()) {
-            item { Hint(R.string.no_tasks) }
+            item(key = "empty") { Hint(R.string.no_tasks) }
         }
-        val rows = Rows(this, state, actions)
+        val rows = Rows(this, state, actions) { folding }
         rows.section(R.string.overdue, list.overdue)
         rows.section(R.string.today, list.today)
-        rows.folded(R.string.rest_section, list.rest, showRest) { showRest = !showRest }
-        rows.folded(R.string.later_section, list.later, showLater) { showLater = !showLater }
-        rows.folded(R.string.done_section, list.done, showDone, checked = true) { showDone = !showDone }
+        rows.folded(R.string.rest_section, list.rest, showRest) { toggle { showRest = !showRest } }
+        rows.folded(R.string.later_section, list.later, showLater) { toggle { showLater = !showLater } }
+        rows.folded(R.string.done_section, list.done, showDone, checked = true) {
+            toggle { showDone = !showDone }
+        }
     }
 }
 
@@ -188,13 +206,14 @@ private class Rows(
     private val scope: LazyListScope,
     private val state: UiState,
     private val actions: ListActions,
+    private val folding: () -> Boolean,
 ) {
     fun section(
         title: Int,
         tasks: List<Task>,
     ) {
         if (tasks.isEmpty()) return
-        scope.item { SectionTitle(stringResource(title)) }
+        scope.item(key = titleKey(title)) { Moving { SectionTitle(stringResource(title)) } }
         rows(title, tasks, checked = false)
     }
 
@@ -207,14 +226,16 @@ private class Rows(
         onToggle: () -> Unit,
     ) {
         if (tasks.isEmpty()) return
-        scope.item {
-            FoldTitle(
-                stringResource(R.string.section_count, stringResource(title), tasks.size),
-                open,
-                onToggle,
-            )
+        scope.item(key = titleKey(title)) {
+            Moving {
+                FoldTitle(
+                    stringResource(R.string.section_count, stringResource(title), tasks.size),
+                    open,
+                    onToggle,
+                )
+            }
         }
-        if (open) rows(title, tasks, checked)
+        if (open) rows(title, tasks, checked, fadeOut = true)
     }
 
     /** Heute Erledigtes kann zugleich unter "Später" stehen, der Schlüssel nennt deshalb den Abschnitt. */
@@ -222,7 +243,28 @@ private class Rows(
         section: Int,
         tasks: List<Task>,
         checked: Boolean,
-    ) = scope.items(tasks, key = { "$section-${it.id}" }) { TaskRow(it, state, checked, actions) }
+        fadeOut: Boolean = false,
+    ) = scope.items(tasks, key = { "$section-${it.id}" }) {
+        Moving(fadeOut) { TaskRow(it, state, checked, actions) }
+    }
+
+    private fun titleKey(section: Int) = "title-$section"
+
+    /** [fadeOut] gilt schon vorher, eine entfernte Zeile wird nicht neu zusammengesetzt. */
+    @Composable
+    private fun LazyItemScope.Moving(
+        fadeOut: Boolean = false,
+        content: @Composable () -> Unit,
+    ) {
+        val moving = folding()
+        val modifier =
+            Modifier.animateItem(
+                fadeInSpec = if (moving) tween(FOLD_MILLIS) else null,
+                placementSpec = if (moving) tween(FOLD_MILLIS) else null,
+                fadeOutSpec = if (fadeOut) tween(FOLD_MILLIS) else null,
+            )
+        Box(modifier) { content() }
+    }
 }
 
 @Composable
