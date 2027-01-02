@@ -47,7 +47,6 @@ import io.github.zinni0.myosotis.app.metaParts
 import io.github.zinni0.myosotis.app.priorityBars
 import io.github.zinni0.myosotis.core.Priority
 import io.github.zinni0.myosotis.core.Task
-import io.github.zinni0.myosotis.core.canReopen
 import io.github.zinni0.myosotis.core.canUndoSkip
 import java.time.LocalDate
 
@@ -60,27 +59,24 @@ fun TaskRow(
     actions: ListActions,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    val check = taskCheck(task, checked, actions)
+    val label = stringResource(if (checked) R.string.reopen_task else R.string.check_task)
     Card(
-        onClick = { actions.edit(task.id) },
         modifier = Modifier.fillMaxWidth().lifted(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
     ) {
-        Row(Modifier.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            // Erneutes Antippen öffnet Erledigtes wieder.
-            CheckSquare(
-                label = stringResource(if (checked) R.string.reopen_task else R.string.check_task, task.title),
-                checked = checked,
-                enabled = !checked || task.canReopen,
-                onToggle = { if (checked) actions.reopen(task) else actions.done(task.id) },
-            )
+        // Erneutes Antippen öffnet Erledigtes wieder.
+        Row(
+            Modifier.checks(check, label).padding(vertical = 8.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CheckSquare(checked = check.checked, enabled = check.enabled)
             Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
                 Title(task.title, checked)
                 MetaLine(task, state, checked)
             }
-            if (!checked) {
-                LevelBars(task.priority)
-                RowMenu(task.title, menuEntries(task, state, actions) { expanded = true })
-            }
+            if (!checked) LevelBars(task.priority)
+            RowMenu(task.title, menuEntries(task, state, checked, actions) { expanded = true })
         }
         if (!checked) SubtaskList(task, state, expanded, { expanded = it }, actions)
     }
@@ -90,13 +86,19 @@ fun TaskRow(
 private fun menuEntries(
     task: Task,
     state: UiState,
+    checked: Boolean,
     actions: ListActions,
     onAddSubtask: () -> Unit,
 ): List<Pair<String, () -> Unit>> {
+    val edit = stringResource(R.string.edit)
+    val editEntry = edit to { actions.edit(task.id) }
+    // Erledigtes lässt sich nur bearbeiten.
+    if (checked) return listOf(editEntry)
     val skip = stringResource(R.string.not_today)
     val undoSkip = stringResource(R.string.undo_skip)
     val add = stringResource(R.string.add_subtask)
     return listOfNotNull(
+        editEntry,
         if (state.canSkip(task)) skip to { actions.skip(task.id) } else null,
         if (task.canUndoSkip) undoSkip to { actions.undoSkip(task) } else null,
         add to onAddSubtask,
