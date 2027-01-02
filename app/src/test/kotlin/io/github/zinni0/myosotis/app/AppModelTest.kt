@@ -4,15 +4,24 @@ import io.github.zinni0.myosotis.app.reminders.ReminderScheduling
 import io.github.zinni0.myosotis.core.DigestTimes
 import io.github.zinni0.myosotis.core.Priority
 import io.github.zinni0.myosotis.core.TaskStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalTime
+import java.util.concurrent.CountDownLatch
 import kotlin.io.path.deleteExisting
 import kotlin.io.path.writeText
 
@@ -39,13 +48,31 @@ class AppModelTest {
     private var clock = NOW
     private val notifications = FakeNotifications()
 
+    private val storage = FakeStorage()
+    private val box = FakeBox()
+
     private val model by lazy { newModel() }
 
     private fun newModel(): AppModel {
         val repository = TaskRepository(TaskStore(directory.resolve("tasks.json")))
         val reminders =
             ReminderScheduling(repository, alarms, notifications, FakeMemory(), { ZONE }, digestSetting::times)
-        return AppModel(repository, { clock }, { ZONE }, reminders, setting, editorMemory, digestSetting)
+        val credentials = CredentialStore(box, storage)
+        return AppModel(
+            repository,
+            {
+                clock
+            },
+            { ZONE },
+            reminders,
+            setting,
+            editorMemory,
+            digestSetting,
+            credentials,
+            CoroutineScope(
+                Dispatchers.Unconfined,
+            ),
+        )
     }
 
     private val state get() = model.state.value
@@ -55,6 +82,99 @@ class AppModelTest {
         model.change(state.editor!!.draft.copy(title = title))
         model.save()
     }
+
+    @Test
+    fun `sync credentials are set up and removed`() =
+        runBlocking {
+            val password = "p".repeat(MIN_PASSWORD_LENGTH)
+            assertNull(state.sync)
+            model.loadSync()
+            assertEquals(SyncSetup.NONE, state.sync)
+
+            assertEquals(CredentialProblem.PASSWORDS_DIFFER, model.setUpSync("token", password, "${password}q").await())
+            assertEquals(SyncSetup.NONE, state.sync)
+            assertNull(model.setUpSync("token", password, password).await())
+            assertEquals(SyncSetup.READY, state.sync)
+
+            model.removeSync().join()
+            assertEquals(SyncSetup.NONE, state.sync)
+        }
+
+    @Test
+    fun `keystore and storage are not used on the calling thread`() {
+        val password = "p".repeat(MIN_PASSWORD_LENGTH)
+        val caller = Thread.currentThread()
+
+        runBlocking {
+            assertNull(model.state.value.sync)
+            model.setUpSync("token", password, password).await()
+            model.loadSync()
+            model.removeSync().join()
+        }
+
+        assertTrue(box.threads.isNotEmpty() && storage.threads.isNotEmpty())
+        assertFalse(caller in box.threads + storage.threads)
+    }
+
+    @Test
+    fun `a failed removal of the credentials is reported`() {
+        val password = "p".repeat(MIN_PASSWORD_LENGTH)
+        runBlocking { model.setUpSync("token", password, password).await() }
+        storage.failing = true
+
+        runBlocking { model.removeSync().join() }
+        assertTrue(state.syncRemoveFailed)
+        assertEquals(SyncSetup.READY, state.sync)
+        assertEquals(1, box.keys.size)
+
+        storage.failing = false
+        runBlocking { model.removeSync().join() }
+        assertFalse(state.syncRemoveFailed)
+        assertEquals(SyncSetup.NONE, state.sync)
+    }
+
+    @Test
+    fun `a failed removal keeps the hint about an unreadable file`() {
+        directory.resolve("tasks.json").toFile().writeText("kaputt")
+        model.refresh()
+        storage.failing = true
+
+        runBlocking { model.removeSync().join() }
+
+        assertEquals(Problem.UNREADABLE, state.problem)
+        assertTrue(state.syncRemoveFailed)
+    }
+
+    @Test
+    fun `removing waits for a running save`() =
+        runBlocking {
+            val password = "p".repeat(MIN_PASSWORD_LENGTH)
+            box.gate = CountDownLatch(1)
+            val save = model.setUpSync("token", password, password)
+            val remove = model.removeSync()
+
+            assertFalse(remove.isCompleted)
+            box.gate?.countDown()
+            joinAll(save, remove)
+
+            assertEquals(SyncSetup.NONE, state.sync)
+            assertNull(storage.value)
+        }
+
+    @Test
+    fun `saving finishes although nobody waits for it any more`() =
+        runBlocking {
+            val password = "p".repeat(MIN_PASSWORD_LENGTH)
+            box.gate = CountDownLatch(1)
+            val save = model.setUpSync("token", password, password)
+            val dialog = launch(start = CoroutineStart.UNDISPATCHED) { save.await() }
+
+            dialog.cancel()
+            box.gate?.countDown()
+            save.join()
+
+            assertEquals(SyncSetup.READY, state.sync)
+        }
 
     @Test
     fun `a task can be added, edited, completed and deleted`() {

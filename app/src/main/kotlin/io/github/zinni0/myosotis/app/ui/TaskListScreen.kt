@@ -36,9 +36,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
@@ -65,6 +67,7 @@ class ListActions(
     val addSubtask: (String, String) -> Unit = { _, _ -> },
     val weeks: (Int) -> Unit = {},
     val digestTimes: (DigestTimes) -> Unit = {},
+    val sync: SyncActions = SyncActions(),
 )
 
 private val LIST_PADDING = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 8.dp)
@@ -241,7 +244,20 @@ fun ProblemText(problem: Problem?) {
             Problem.SAVE_FAILED -> R.string.problem_save_failed
             Problem.DIGEST_TIMES -> R.string.problem_digest_times
         }
-    Text(stringResource(text), Modifier.padding(4.dp), color = MaterialTheme.colorScheme.error)
+    ErrorText(stringResource(text), Modifier.padding(4.dp))
+}
+
+/** Wird vorgelesen, sobald die Meldung erscheint. */
+@Composable
+fun ErrorText(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text,
+        modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        color = MaterialTheme.colorScheme.error,
+    )
 }
 
 @Preview(showBackground = true, heightDp = 900)

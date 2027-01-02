@@ -16,10 +16,19 @@ import io.github.zinni0.myosotis.core.missedRounds
 import io.github.zinni0.myosotis.core.postponementCount
 import io.github.zinni0.myosotis.core.startDate
 import io.github.zinni0.myosotis.core.stateOf
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -76,6 +85,10 @@ data class UiState(
     val time: LocalTime = LocalTime.MIN,
     val zone: ZoneId = ZoneOffset.UTC,
     val undoOffer: UndoOffer? = null,
+    /** `null`, solange noch nicht nachgesehen wurde. */
+    val sync: SyncSetup? = null,
+    /** Getrennt von [problem], sonst verschwände etwa die Meldung zur unlesbaren Datei. */
+    val syncRemoveFailed: Boolean = false,
 ) {
     val todayList: TodayList get() = todayList(tasks, today.atTime(time), zone)
 
@@ -114,12 +127,18 @@ class AppModel(
     private val setting: WeeksSetting,
     private val memory: EditorMemory,
     private val digest: DigestSetting,
+    private val credentials: CredentialStore,
+    /** Lebt länger als die Oberfläche, Speichern und Entfernen laufen darin zu Ende. */
+    private val scope: CoroutineScope,
 ) {
     private val mutableState =
         MutableStateFlow(
             UiState(editor = memory.editor, weeks = setting.weeks ?: DEFAULT_WEEKS, digestTimes = digest.times),
         )
     val state: StateFlow<UiState> = mutableState.asStateFlow()
+
+    /** Nacheinander, damit kein älterer Stand des Abgleichs einen neueren überschreibt. */
+    private val syncMutex = Mutex()
 
     fun refresh() {
         if (show(repository.read())) reminders.replan(now())
@@ -138,6 +157,32 @@ class AppModel(
         digest.times = times
         mutableState.update { it.copy(digestTimes = times) }
         refresh()
+    }
+
+    /** Keystore und Ablage blockieren, die Zugriffe darauf laufen deshalb im Hintergrund. */
+    suspend fun loadSync() = onSync { showSync() }
+
+    /** Die Eingaben kommen nie in den Zustand. `null` heißt gespeichert. */
+    fun setUpSync(
+        token: String,
+        password: String,
+        repeated: String,
+    ): Deferred<CredentialProblem?> =
+        scope.async {
+            onSync {
+                val problem = credentials.save(token, password, repeated)
+                showSync(removeFailed = false.takeIf { problem == null })
+                problem
+            }
+        }
+
+    fun removeSync(): Job = scope.launch { onSync { showSync(removeFailed = !credentials.remove()) } }
+
+    private suspend fun <T> onSync(action: () -> T): T = syncMutex.withLock { withContext(Dispatchers.IO) { action() } }
+
+    private fun showSync(removeFailed: Boolean? = null) {
+        val setup = credentials.setup()
+        mutableState.update { it.copy(sync = setup, syncRemoveFailed = removeFailed ?: it.syncRemoveFailed) }
     }
 
     fun add() = open(Editor(null, newDraft(now().atZone(zone()).toLocalDate())))
