@@ -61,7 +61,8 @@ Format, beschädigt), wird nie überschrieben.
 - Neues Handy: App installieren, Token und dasselbe Passwort eingeben, die
   Aufgaben kommen zurück.
 - Ein neues Token für dasselbe Repo ändert am Abgleich nichts. Bei einem anderen
-  Repo wird nichts gelöscht, dafür kann bereits Gelöschtes wieder auftauchen.
+  Repo wird nichts gelöscht, dafür kann bereits Gelöschtes wieder auftauchen, und
+  wurde eine Aufgabe auf beiden Seiten geändert, entfällt die ältere Änderung.
 - Ist der gemerkte Stand auf dem Gerät beschädigt, sagt die App das und bietet
   nach einer Rückfrage "Stand zurücksetzen" an. Aufgaben bleiben erhalten, aber
   Gelöschtes kann wiederkommen, und wurde eine Aufgabe auf beiden Seiten
@@ -73,7 +74,8 @@ Format, beschädigt), wird nie überschrieben.
   3. Auf dem Gerät mit den aktuellsten Aufgaben Token und neues Passwort
      eingeben, danach auf den übrigen.
 
-  Auch dabei wird nichts gelöscht, Gelöschtes kann wieder auftauchen.
+  Auch dabei wird nichts gelöscht, Gelöschtes kann wieder auftauchen, und wurde
+  eine Aufgabe auf beiden Seiten geändert, entfällt die ältere Änderung.
 
 ## Entwicklung
 
