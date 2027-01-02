@@ -20,11 +20,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.zinni0.myosotis.app.DaySummary
 import io.github.zinni0.myosotis.app.R
 import io.github.zinni0.myosotis.app.TodayList
+import io.github.zinni0.myosotis.app.ringSize
 import io.github.zinni0.myosotis.app.summary
 
 /** Fortschritt des Tages als Ring und in Worten. */
@@ -78,10 +80,13 @@ private fun detail(summary: DaySummary): String =
         }
     }
 
-/** Wächst mit der Schrift, damit die Zahl hineinpasst. Die Worte daneben sagen dasselbe. */
+/** Richtet sich nach der gemessenen Zahl, auch bei großer Schrift. Die Worte daneben sagen dasselbe. */
 @Composable
 private fun ProgressRing(list: TodayList) {
-    val size = with(LocalDensity.current) { 68.sp.toDp() }
+    val text = "${list.doneToday}/${list.total}"
+    val style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold)
+    val width = rememberTextMeasurer().measure(text, style, softWrap = false).size.width
+    val size = ringSize(with(LocalDensity.current) { width.toDp() }.value).dp
     Box(Modifier.clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
         CircularProgressIndicator(
             progress = { list.progress },
@@ -91,9 +96,6 @@ private fun ProgressRing(list: TodayList) {
             strokeCap = StrokeCap.Butt,
             gapSize = 0.dp,
         )
-        Text(
-            "${list.doneToday}/${list.total}",
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-        )
+        Text(text, style = style, maxLines = 1, softWrap = false)
     }
 }
