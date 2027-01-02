@@ -1,7 +1,6 @@
 package io.github.zinni0.myosotis.app.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,7 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -25,7 +24,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -45,6 +43,7 @@ import io.github.zinni0.myosotis.app.UiState
 import io.github.zinni0.myosotis.app.format.formatDue
 import io.github.zinni0.myosotis.app.format.formatShortDate
 import io.github.zinni0.myosotis.app.metaParts
+import io.github.zinni0.myosotis.app.priorityBars
 import io.github.zinni0.myosotis.core.Priority
 import io.github.zinni0.myosotis.core.Task
 import io.github.zinni0.myosotis.core.canReopen
@@ -78,7 +77,7 @@ fun TaskRow(
                 MetaLine(task, state, checked)
             }
             if (!checked) {
-                LevelDots(task.priority)
+                LevelBars(task.priority)
                 RowMenu(task.title, menuEntries(task, state, actions) { expanded = true })
             }
         }
@@ -160,23 +159,20 @@ private fun metaText(
         is MetaPart.Postponed -> stringResource(R.string.postponed_short, part.count)
     }
 
-/** Die Stufe als fünf Punkte, die Zahl der gefüllten sagt sie auch ohne Farbe. */
+/** Die Stufe als fünf Balken, die Zahl der gefüllten sagt sie auch ohne Farbe. */
 @Composable
-private fun LevelDots(priority: Priority) {
+private fun LevelBars(priority: Priority) {
     val label = stringResource(R.string.level_of_five, priority.level, stringResource(priority.label()))
-    val accent = MaterialTheme.colorScheme.primary
+    val filled = MaterialTheme.colorScheme.primary
+    val empty = MaterialTheme.colorScheme.outlineVariant
     Row(
         Modifier.padding(horizontal = 4.dp).semantics { contentDescription = label },
         horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.Bottom,
     ) {
-        Priority.entries.indices.forEach {
-            val filled = it < priority.level
-            Box(
-                Modifier
-                    .size(6.dp)
-                    .background(if (filled) accent else Color.Transparent, CircleShape)
-                    .border(1.dp, accent, CircleShape),
-            )
+        priorityBars(priority).forEach {
+            val color = if (it.filled) filled else empty
+            Box(Modifier.size(width = 4.dp, height = it.height.dp).background(color, RoundedCornerShape(2.dp)))
         }
     }
 }
