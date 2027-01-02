@@ -26,7 +26,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 
-enum class Problem { UNREADABLE, SAVE_FAILED, DIGEST_TIMES }
+enum class Problem { UNREADABLE, SAVE_FAILED, DIGEST_TIMES, SYNC_REMOVE_FAILED }
 
 enum class UndoKind { DONE, SKIPPED, CHECKED }
 
@@ -154,13 +154,25 @@ class AppModel(
         repeated: String,
     ): CredentialProblem? {
         val problem = credentials.save(token, password, repeated)
-        mutableState.update { it.copy(sync = credentials.setup()) }
+        showSync()
         return problem
     }
 
     fun removeSync() {
-        credentials.remove()
-        mutableState.update { it.copy(sync = credentials.setup()) }
+        showSync(removeFailed = !credentials.remove())
+    }
+
+    private fun showSync(removeFailed: Boolean = false) {
+        val setup = credentials.setup()
+        mutableState.update {
+            val problem =
+                if (removeFailed) {
+                    Problem.SYNC_REMOVE_FAILED
+                } else {
+                    it.problem.takeUnless { old -> old == Problem.SYNC_REMOVE_FAILED }
+                }
+            it.copy(sync = setup, problem = problem)
+        }
     }
 
     fun add() = open(Editor(null, newDraft(now().atZone(zone()).toLocalDate())))

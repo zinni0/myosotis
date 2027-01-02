@@ -52,6 +52,7 @@ class CredentialStoreTest {
         assertEquals(SyncSetup.READY, store.setup())
         assertTrue(store.remove())
         assertNull(storage.value)
+        assertTrue(box.keys.isEmpty())
         assertEquals(SyncSetup.NONE, store.setup())
     }
 

@@ -111,7 +111,13 @@ class CredentialStore(
         return if (saved) null else CredentialProblem.SAVE_FAILED
     }
 
-    fun remove(): Boolean = synchronized(lock) { writeOrRestore(null) }
+    /** Nimmt auch die Schlüssel mit. */
+    fun remove(): Boolean =
+        synchronized(lock) {
+            val removed = writeOrRestore(null)
+            if (removed) box.keepOnly(null)
+            removed
+        }
 
     /** Der alte Schlüssel verschwindet erst, wenn der neue Wert geschrieben ist. */
     private fun replace(plain: ByteArray): Boolean {

@@ -76,6 +76,23 @@ class AppModelTest {
     }
 
     @Test
+    fun `a failed removal of the credentials is reported`() {
+        val password = "p".repeat(MIN_PASSWORD_LENGTH)
+        model.setUpSync("token", password, password)
+        storage.failing = true
+
+        model.removeSync()
+        assertEquals(Problem.SYNC_REMOVE_FAILED, state.problem)
+        assertEquals(SyncSetup.READY, state.sync)
+        assertEquals(1, box.keys.size)
+
+        storage.failing = false
+        model.removeSync()
+        assertNull(state.problem)
+        assertEquals(SyncSetup.NONE, state.sync)
+    }
+
+    @Test
     fun `a task can be added, edited, completed and deleted`() {
         addTask("neu")
         val id = state.tasks.single().id
