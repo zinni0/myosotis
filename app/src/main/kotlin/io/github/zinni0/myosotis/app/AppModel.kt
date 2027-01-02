@@ -97,6 +97,7 @@ data class UiState(
     val syncRemoveFailed: Boolean = false,
     /** Hier statt im Dialog, damit Drehen während des Speicherns das Ergebnis nicht verliert. */
     val credentialEntry: CredentialEntry? = null,
+    val syncReport: SyncReport = SyncReport(),
 ) {
     val todayList: TodayList get() = todayList(tasks, today.atTime(time), zone)
 
@@ -136,6 +137,8 @@ class AppModel(
     private val memory: EditorMemory,
     private val digest: DigestSetting,
     private val credentials: CredentialStore,
+    private val syncing: Syncing,
+    private val scheduler: SyncScheduler,
     /** Lebt länger als die Oberfläche, Speichern und Entfernen laufen darin zu Ende. */
     private val scope: CoroutineScope,
 ) {
@@ -147,6 +150,30 @@ class AppModel(
 
     /** Nacheinander, damit kein älterer Stand des Abgleichs einen neueren überschreibt. */
     private val syncMutex = Mutex()
+
+    init {
+        var revision = syncing.report.value.revision
+        scope.launch {
+            syncing.report.collect { report ->
+                mutableState.update { it.copy(syncReport = report) }
+                if (report.revision != revision) {
+                    revision = report.revision
+                    show(repository.read())
+                }
+            }
+        }
+    }
+
+    /** Beim Öffnen der App. */
+    fun startSync() {
+        scheduler.hourly()
+        scheduler.soon()
+    }
+
+    /** Sofort, das Ergebnis steht in [UiState.syncReport]. */
+    fun syncNow() {
+        syncing.start()
+    }
 
     fun refresh() {
         if (show(repository.read())) reminders.replan(now())
@@ -187,6 +214,10 @@ class AppModel(
             onSync {
                 val problem = credentials.save(token, password, repeated)
                 showSync(removeFailed = false.takeIf { problem == null })
+                if (problem == null) {
+                    syncing.reset()
+                    syncNow()
+                }
                 mutableState.update { state ->
                     state.copy(credentialEntry = problem?.let { CredentialEntry(problem = it) })
                 }
@@ -195,7 +226,14 @@ class AppModel(
         }
     }
 
-    fun removeSync(): Job = scope.launch { onSync { showSync(removeFailed = !credentials.remove()) } }
+    fun removeSync(): Job =
+        scope.launch {
+            onSync {
+                val removed = credentials.remove()
+                if (removed) syncing.reset()
+                showSync(removeFailed = !removed)
+            }
+        }
 
     private suspend fun <T> onSync(action: () -> T): T = syncMutex.withLock { withContext(Dispatchers.IO) { action() } }
 
@@ -332,6 +370,7 @@ class AppModel(
         if (saved) {
             id?.let(reminders::dismiss)
             reminders.replan(now())
+            scheduler.soon()
         }
         return saved
     }

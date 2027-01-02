@@ -28,7 +28,15 @@ import io.github.zinni0.myosotis.app.CredentialEntry
 import io.github.zinni0.myosotis.app.CredentialProblem
 import io.github.zinni0.myosotis.app.MIN_PASSWORD_LENGTH
 import io.github.zinni0.myosotis.app.R
+import io.github.zinni0.myosotis.app.SyncRecord
+import io.github.zinni0.myosotis.app.SyncReport
 import io.github.zinni0.myosotis.app.SyncSetup
+import io.github.zinni0.myosotis.app.format.formatDate
+import io.github.zinni0.myosotis.app.format.formatTime
+import io.github.zinni0.myosotis.core.SyncFailure
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
 
 class SyncActions(
     val load: suspend () -> Unit = {},
@@ -36,6 +44,7 @@ class SyncActions(
     val cancel: () -> Unit = {},
     val setUp: (token: String, password: String, repeated: String) -> Unit = { _, _, _ -> },
     val remove: () -> Unit = {},
+    val now: () -> Unit = {},
 )
 
 /** Ob der Abgleich eingerichtet ist. Gespeicherte Werte werden nie angezeigt. */
@@ -43,12 +52,15 @@ class SyncActions(
 fun SyncSettings(
     setup: SyncSetup?,
     entry: CredentialEntry?,
+    report: SyncReport,
+    zone: ZoneId,
     actions: SyncActions,
 ) {
     var removing by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { actions.load() }
     if (setup == null) return
     SyncStatus(setup)
+    if (setup == SyncSetup.READY) SyncOutcome(report, zone, actions.now)
     FlowRow {
         TextButton(onClick = actions.enter) {
             Text(stringResource(if (setup == SyncSetup.NONE) R.string.sync_set_up else R.string.sync_enter_again))
@@ -77,6 +89,26 @@ private fun SyncStatus(setup: SyncSetup) {
     val color =
         if (setup == SyncSetup.UNREADABLE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     Text(stringResource(text), color = color)
+}
+
+@Composable
+private fun SyncOutcome(
+    report: SyncReport,
+    zone: ZoneId,
+    onSync: () -> Unit,
+) {
+    val last = report.record.lastSuccess?.atZone(zone)
+    val text =
+        if (last == null) {
+            stringResource(R.string.sync_never)
+        } else {
+            stringResource(R.string.sync_last, formatDate(last.toLocalDate()), formatTime(last.toLocalTime()))
+        }
+    Text(text)
+    report.record.failure?.let { ErrorText(stringResource(it.label())) }
+    TextButton(onClick = onSync, enabled = !report.running) {
+        Text(stringResource(if (report.running) R.string.sync_running else R.string.sync_now))
+    }
 }
 
 @Composable
@@ -171,6 +203,7 @@ private fun CredentialError(problem: CredentialProblem?) {
 @Composable
 private fun SyncSettingsPreview() {
     MyosotisTheme {
-        Column { SyncSettings(SyncSetup.UNREADABLE, null, SyncActions()) }
+        val report = SyncReport(SyncRecord(Instant.EPOCH, SyncFailure.OFFLINE))
+        Column { SyncSettings(SyncSetup.READY, null, report, ZoneOffset.UTC, SyncActions()) }
     }
 }

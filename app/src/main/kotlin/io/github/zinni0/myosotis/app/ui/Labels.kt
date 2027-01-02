@@ -6,6 +6,7 @@ import io.github.zinni0.myosotis.app.SubtaskKind
 import io.github.zinni0.myosotis.core.Priority
 import io.github.zinni0.myosotis.core.RepeatBasis
 import io.github.zinni0.myosotis.core.RepeatUnit
+import io.github.zinni0.myosotis.core.SyncFailure
 
 fun Priority.label(): Int =
     when (this) {
@@ -44,4 +45,23 @@ fun SubtaskKind.label(): Int =
         SubtaskKind.WITH_TASK -> R.string.kind_with_task
         SubtaskKind.OWN_RHYTHM -> R.string.kind_own_rhythm
         SubtaskKind.ONCE -> R.string.kind_once
+    }
+
+fun SyncFailure.label(): Int =
+    when (this) {
+        SyncFailure.OFFLINE -> R.string.error_sync_offline
+        SyncFailure.TOKEN_REJECTED -> R.string.error_sync_token
+        SyncFailure.ACCESS_DENIED -> R.string.error_sync_access
+        SyncFailure.REPOSITORY_MISSING -> R.string.error_sync_repository_missing
+        SyncFailure.REPOSITORY_PUBLIC -> R.string.error_sync_repository_public
+        SyncFailure.SERVER -> R.string.error_sync_server
+        SyncFailure.TOO_LARGE -> R.string.error_sync_too_large
+        SyncFailure.CONFLICT -> R.string.error_sync_conflict
+        SyncFailure.UNDECRYPTABLE -> R.string.error_sync_password
+        SyncFailure.UNKNOWN_FORMAT -> R.string.error_sync_unknown_format
+        SyncFailure.NEWER_FORMAT -> R.string.error_sync_newer_format
+        SyncFailure.DAMAGED -> R.string.error_sync_damaged
+        SyncFailure.LOCAL_UNREADABLE -> R.string.error_sync_local_unreadable
+        SyncFailure.LOCAL_SAVE_FAILED -> R.string.error_sync_local_save
+        SyncFailure.UNEXPECTED -> R.string.error_sync_unexpected
     }

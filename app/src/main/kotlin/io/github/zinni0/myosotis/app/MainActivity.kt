@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         updatePermissions()
         viewModel.model.refresh()
+        viewModel.model.startSync()
     }
 
     private fun requestNotifications() {

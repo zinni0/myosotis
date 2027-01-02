@@ -22,6 +22,8 @@ class MainViewModel(
             savedState.editorMemory(),
             application.digestSetting(),
             application.credentialStore(),
+            application.syncing(),
+            application.syncScheduler(),
             viewModelScope,
         )
 }

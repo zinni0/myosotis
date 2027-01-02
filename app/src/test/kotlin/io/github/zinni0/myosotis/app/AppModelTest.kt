@@ -3,13 +3,18 @@ package io.github.zinni0.myosotis.app
 import io.github.zinni0.myosotis.app.reminders.ReminderScheduling
 import io.github.zinni0.myosotis.core.DigestTimes
 import io.github.zinni0.myosotis.core.Priority
+import io.github.zinni0.myosotis.core.SyncFailure
+import io.github.zinni0.myosotis.core.TaskCipher
+import io.github.zinni0.myosotis.core.TaskJson
 import io.github.zinni0.myosotis.core.TaskStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -51,6 +56,21 @@ class AppModelTest {
     private val storage = FakeStorage()
     private val box = FakeBox()
 
+    private val remote = FakeRemote()
+    private val syncMemory = FakeSyncMemory()
+    private var soon = 0
+    private var hourly = 0
+    private val scheduler =
+        object : SyncScheduler {
+            override fun soon() {
+                soon++
+            }
+
+            override fun hourly() {
+                hourly++
+            }
+        }
+
     private val model by lazy { newModel() }
 
     private fun newModel(): AppModel {
@@ -58,6 +78,20 @@ class AppModelTest {
         val reminders =
             ReminderScheduling(repository, alarms, notifications, FakeMemory(), { ZONE }, digestSetting::times)
         val credentials = CredentialStore(box, storage)
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val syncing =
+            Syncing(
+                credentials,
+                repository,
+                directory,
+                { remote },
+                syncMemory,
+                reminders,
+                { clock },
+                { ZONE },
+                scope,
+                Dispatchers.Unconfined,
+            )
         return AppModel(
             repository,
             {
@@ -69,9 +103,9 @@ class AppModelTest {
             editorMemory,
             digestSetting,
             credentials,
-            CoroutineScope(
-                Dispatchers.Unconfined,
-            ),
+            syncing,
+            scheduler,
+            scope,
         )
     }
 
@@ -197,6 +231,36 @@ class AppModelTest {
             model.setUpSync("token", password, password).await()
             assertNull(state.credentialEntry)
         }
+
+    @Test
+    fun `saving the credentials syncs and the list follows`() =
+        runBlocking {
+            val tasks = listOf(task())
+            remote.content = TaskCipher.encrypt(TaskJson.encode(tasks).toByteArray(), SYNC_PASSWORD.toCharArray())
+
+            model.setUpSync("token", SYNC_PASSWORD, SYNC_PASSWORD).await()
+            withTimeout(30_000) { model.state.first { it.tasks.isNotEmpty() && !it.syncReport.running } }
+
+            assertEquals(listOf("1"), state.tasks.map { it.id })
+            assertEquals(SyncRecord(NOW), state.syncReport.record)
+
+            remote.failure = SyncFailure.OFFLINE
+            model.syncNow()
+            withTimeout(30_000) { model.state.first { it.syncReport.record.failure != null } }
+
+            model.removeSync().join()
+            assertEquals(SyncRecord(), state.syncReport.record)
+        }
+
+    @Test
+    fun `changes and opening the app ask for a sync`() {
+        model.startSync()
+        assertEquals(1 to 1, soon to hourly)
+
+        addTask("neu")
+
+        assertEquals(2, soon)
+    }
 
     @Test
     fun `a task can be added, edited, completed and deleted`() {
