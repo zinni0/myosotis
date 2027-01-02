@@ -26,15 +26,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.zinni0.myosotis.app.MetaPart
@@ -123,25 +122,21 @@ private fun MetaLine(
     state: UiState,
     checked: Boolean,
 ) {
-    val text = if (checked) AnnotatedString(stringResource(R.string.done_section)) else openMeta(task, state)
+    val parts = if (checked) emptyList() else state.metaParts(task)
+    val overdue = MetaPart.Overdue in parts
+    // "Überfällig" steht schon über dem Abschnitt, hier sagen es Farbe und Stärke.
+    val shown = parts.filter { it != MetaPart.Overdue }.map { metaText(it, state.today) }
+    val text = if (checked) stringResource(R.string.done_section) else shown.joinToString(" · ")
     if (text.isEmpty()) return
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-
-/** Überfälliges zuerst und mit Wort, damit es nicht nur an der Farbe hängt. */
-@Composable
-private fun openMeta(
-    task: Task,
-    state: UiState,
-): AnnotatedString {
-    val overdueStyle = SpanStyle(color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold)
-    val texts = state.metaParts(task).map { it to metaText(it, state.today) }
-    return buildAnnotatedString {
-        texts.forEachIndexed { index, (part, text) ->
-            if (index > 0) append(" · ")
-            if (part == MetaPart.Overdue) withStyle(overdueStyle) { append(text) } else append(text)
-        }
-    }
+    // Vorgelesen wird das Wort trotzdem.
+    val spoken = if (overdue) "${stringResource(R.string.overdue)}, $text" else text
+    Text(
+        text,
+        Modifier.clearAndSetSemantics { this.text = AnnotatedString(spoken) },
+        style = MaterialTheme.typography.bodySmall,
+        fontWeight = if (overdue) FontWeight.SemiBold else null,
+        color = if (overdue) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable

@@ -9,7 +9,7 @@ data class Palette(
     val secondaryText: Long,
     val accent: Long,
     val onAccent: Long,
-    /** Schrift für Überfälliges, immer zusammen mit dem Wort dazu. */
+    /** Schrift für Überfälliges, nie das einzige Zeichen dafür: das Wort steht über dem Abschnitt. */
     val overdue: Long,
     val error: Long,
 )
