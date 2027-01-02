@@ -31,13 +31,13 @@ class DraftChangesTest {
     }
 
     @Test
-    fun `dates that no longer fit together are taken as seen in the editor`() {
-        val current = original.copy(deadline = due("2026-03-02"))
+    fun `dates and repetition are taken together from one side`() {
+        val current = original.copy(deadline = due("2026-03-02"), repeat = RepeatDraft("2"))
 
-        val result = saved(original.copy(remindFrom = due("2026-03-05")), current)
+        val moved = saved(original.copy(remindFrom = due("2026-03-05")), current)
 
-        assertEquals(due("2026-03-05"), result.remindFrom)
-        assertNull(result.deadline)
+        assertEquals(original.copy(remindFrom = due("2026-03-05")), moved)
+        assertEquals(current.copy(notes = "neu"), saved(original.copy(notes = "neu"), current))
     }
 
     @Test

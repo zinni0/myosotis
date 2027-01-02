@@ -9,20 +9,18 @@ fun TaskDraft.changesOnto(
     current: TaskDraft,
 ): TaskDraft {
     fun <T> pick(field: TaskDraft.() -> T): T = if (field() == original.field()) current.field() else field()
-    val merged =
-        TaskDraft(
-            remindFrom = pick { remindFrom },
-            title = pick { title },
-            notes = pick { notes },
-            priority = pick { priority },
-            days = pick { days },
-            deadline = pick { deadline },
-            repeat = pick { repeat },
-            subtasks = subtaskChanges(original.subtasks, subtasks, current.subtasks),
-        )
-    // Passen die Daten beider Seiten nicht zusammen, gelten die eben gesehenen.
-    if (DraftError.DEADLINE_BEFORE_REMIND_FROM !in merged.errors()) return merged
-    return merged.copy(remindFrom = remindFrom, deadline = deadline)
+    // Der Terminstand gehört zusammen wie beim Zusammenführen, sonst entstünden Mischzustände.
+    val schedule = pick { Triple(remindFrom, deadline, repeat) }
+    return TaskDraft(
+        remindFrom = schedule.first,
+        title = pick { title },
+        notes = pick { notes },
+        priority = pick { priority },
+        days = pick { days },
+        deadline = schedule.second,
+        repeat = schedule.third,
+        subtasks = subtaskChanges(original.subtasks, subtasks, current.subtasks),
+    )
 }
 
 /** Bearbeiten gewinnt gegen Entfernen, wie beim Zusammenführen. */
