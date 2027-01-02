@@ -1,5 +1,5 @@
 #!/bin/sh
-# Prüft "make pair" und "make install" ohne Handy. Läuft als Teil von "make check".
+# Prüft "make pair", "make install" und die Release-Ziele ohne Handy. Läuft als Teil von "make check".
 set -eu
 
 fail() {
@@ -11,7 +11,8 @@ fail() {
 expect_missing() {
     target=$1
     variable=$2
-    if output=$(make "$target" "$variable=" 2>&1); then
+    shift 2
+    if output=$(make "$target" "$variable=" "$@" 2>&1); then
         fail "make $target ohne $variable ist erfolgreich"
     fi
     case $output in
@@ -42,4 +43,14 @@ case $install in
     *uninstall*) fail "make install darf nicht deinstallieren" ;;
 esac
 
-echo "make pair/install: ok"
+expect_missing release-apk TAG
+expect_missing release-apk KEYSTORE TAG=v1.2.3
+expect_missing keystore KEYSTORE
+
+release=$(make --dry-run release-apk TAG=v1.2.3 KEYSTORE=/tmp/release.p12)
+expect_command "$release" 'release.sh build "v1.2.3"'
+case $release in
+    *PASSWORD*) fail "make release-apk darf kein Passwort in der Befehlszeile haben" ;;
+esac
+
+echo "make pair/install/release: ok"

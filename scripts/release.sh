@@ -1,7 +1,11 @@
 #!/bin/sh
-# Versionsnummern und Prüfungen für Releases.
+# Versionsnummern, Prüfungen, Bau und Schlüssel für Releases.
 #   release.sh version TAG   gibt versionName und versionCode aus
 #   release.sh check TAG     prüft Tag, Branch und Reihenfolge des ausgecheckten Stands
+#   release.sh keystore-path PFAD        prüft den Ort für einen neuen Keystore
+#   release.sh keystore PFAD ANZEIGE     erzeugt den Keystore, nie über eine Datei
+#   release.sh build TAG KEYSTORE        baut die signierte APK nach build/release/
+#   release.sh verify APK                prüft die Signatur
 set -eu
 
 fail() {
@@ -66,6 +70,89 @@ check_newest() {
     done
 }
 
+# Der Schlüssel gehört nie in das öffentliche Repo.
+check_keystore_path() {
+    case $1 in
+        /*) ;;
+        *) fail "KEYSTORE muss ein absoluter Pfad sein: $1" ;;
+    esac
+    [ ! -e "$1" ] && [ ! -L "$1" ] || fail "Datei existiert bereits: $1"
+    directory=$(cd -P "$(dirname "$1")" 2>/dev/null && pwd) ||
+        fail "Verzeichnis fehlt: $(dirname "$1")"
+    repository=$(cd -P "$(dirname "$0")/.." && pwd)
+    case $directory/ in
+        "$repository"/*) fail "KEYSTORE darf nicht im Repo liegen: $1" ;;
+    esac
+}
+
+# keytool fragt das Passwort selbst ab. PKCS12 nutzt es auch für den Schlüssel.
+create_keystore() {
+    [ ! -e "$1" ] || fail "Datei existiert bereits: $2"
+    umask 077
+    keytool -genkeypair -storetype PKCS12 -keystore "$1" -alias myosotis \
+        -keyalg RSA -keysize 4096 -validity 10000 -dname CN=Myosotis
+    cat <<SECRETS
+
+Keystore angelegt: $2
+Datei und Passwort jetzt sichern. Ohne beides gibt es keine Updates mehr.
+
+Die Secrets für GitHub im Repo setzen:
+  base64 -w0 "$2" | gh secret set RELEASE_KEYSTORE_BASE64
+  gh secret set RELEASE_KEYSTORE_PASSWORD
+SECRETS
+}
+
+verify_apk() {
+    tool=${APKSIGNER:-}
+    if [ -z "$tool" ]; then
+        for candidate in "$ANDROID_HOME"/build-tools/*/apksigner; do
+            tool=$candidate
+        done
+    fi
+    certificates=$("$tool" verify --print-certs "$1") || fail "Signatur ungültig: $1"
+    printf '%s\n' "$certificates"
+    case $certificates in
+        *"CN=Android Debug"*) fail "Mit dem Debug-Schlüssel signiert: $1" ;;
+        *"certificate DN:"*) ;;
+        *) fail "Kein Zertifikat gefunden: $1" ;;
+    esac
+}
+
+# Aus der Umgebung oder von der Standardeingabe, nie als Argument.
+read_password() {
+    if [ -z "${MYOSOTIS_KEYSTORE_PASSWORD:-}" ]; then
+        if [ -t 0 ]; then
+            printf 'Keystore-Passwort: ' >&2
+            trap 'stty echo' EXIT
+            stty -echo
+        fi
+        IFS= read -r MYOSOTIS_KEYSTORE_PASSWORD || true
+        if [ -t 0 ]; then
+            stty echo
+            trap - EXIT
+            echo >&2
+        fi
+    fi
+    [ -n "$MYOSOTIS_KEYSTORE_PASSWORD" ] || fail "Keystore-Passwort fehlt"
+}
+
+build_apk() {
+    version=$(release_version "$1")
+    [ -f "$2" ] || fail "Keystore fehlt: $2"
+    read_password
+    apk=app/build/outputs/apk/release/app-release.apk
+    # Alte Ergebnisse dürfen nicht als neue durchgehen.
+    rm -rf "$(dirname "$apk")" build/release
+    # Ohne Configuration Cache, sonst landet das Passwort auf der Platte.
+    MYOSOTIS_VERSION_NAME=${version% *} MYOSOTIS_VERSION_CODE=${version#* } \
+        MYOSOTIS_KEYSTORE=$2 MYOSOTIS_KEYSTORE_PASSWORD=$MYOSOTIS_KEYSTORE_PASSWORD \
+        ./gradlew --no-daemon --no-configuration-cache :app:assembleRelease
+    [ -f "$apk" ] || fail "Keine signierte APK gebaut"
+    verify_apk "$apk"
+    mkdir -p build/release
+    cp "$apk" "build/release/myosotis-${version% *}.apk"
+}
+
 case ${1:-} in
     version) release_version "${2:-}" ;;
     check)
@@ -73,5 +160,9 @@ case ${1:-} in
         check_branch "$2"
         check_newest "$2"
         ;;
-    *) fail "Aufruf: release.sh version|check TAG" ;;
+    keystore-path) check_keystore_path "${2:-}" ;;
+    keystore) create_keystore "$2" "$3" ;;
+    build) build_apk "${2:-}" "${3:-}" ;;
+    verify) verify_apk "${2:-}" ;;
+    *) fail "Unbekannter Aufruf, siehe Kopf von release.sh" ;;
 esac

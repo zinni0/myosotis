@@ -87,4 +87,34 @@ sh "$script" check v0.1.0-beta.2 || fail "Eigener Tag zählt als Vorgänger"
 sh "$script" check v0.1.0-beta.3 || fail "Höhere Beta abgelehnt"
 expect_failure "nicht neuer als v0.1.0-beta.2" check v0.1.0-beta.1
 
+# Keystore nur außerhalb des Repos und nie über eine vorhandene Datei.
+repository=$(dirname "$(dirname "$script")")
+sh "$script" keystore-path "$work/neu.p12" || fail "Neuer Keystore abgelehnt"
+: >"$work/alt.p12"
+expect_failure "existiert bereits" keystore-path "$work/alt.p12"
+expect_failure "existiert bereits" keystore "$work/alt.p12" "$work/alt.p12"
+expect_failure "absoluter Pfad" keystore-path neu.p12
+expect_failure "Verzeichnis fehlt" keystore-path "$work/fehlt/neu.p12"
+expect_failure "nicht im Repo" keystore-path "$repository/neu.p12"
+ln -s "$repository" "$work/link"
+expect_failure "nicht im Repo" keystore-path "$work/link/neu.p12"
+
+# Signaturprüfung mit einem nachgestellten apksigner.
+cat >"$work/apksigner" <<'FAKE'
+#!/bin/sh
+[ -n "$FAKE_DN" ] || exit 1
+echo "Signer #1 certificate DN: $FAKE_DN"
+FAKE
+chmod +x "$work/apksigner"
+export APKSIGNER="$work/apksigner"
+FAKE_DN=CN=Myosotis sh "$script" verify app.apk >/dev/null || fail "Signierte APK abgelehnt"
+export FAKE_DN=
+expect_failure "Signatur ungültig" verify app.apk
+export FAKE_DN="C=US, O=Android, CN=Android Debug"
+expect_failure "Debug-Schlüssel" verify app.apk
+
+expect_failure "Keystore fehlt" build v0.1.0 "$work/fehlt.p12"
+unset MYOSOTIS_KEYSTORE_PASSWORD
+expect_failure "Passwort fehlt" build v0.1.0 "$work/alt.p12" </dev/null
+
 echo "release.sh: ok"

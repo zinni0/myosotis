@@ -6,12 +6,17 @@ WORKDIR := /workspaces/myosotis
 APK := app/build/outputs/apk/debug/app-debug.apk
 
 .PHONY: check format shell image pair install require-pair-addr require-phone-addr
+.PHONY: release-apk keystore require-tag require-keystore require-new-keystore
 
 # Im Dev Container laufen die Befehle direkt, sonst in einem Podman-Container.
 ifdef MYOSOTIS_DEVCONTAINER
 
 RUN :=
 RUN_TTY :=
+RUN_KEY_FILE :=
+RUN_KEY_DIR :=
+KEY_FILE = $(KEYSTORE)
+NEW_KEY_FILE = $(KEYSTORE)
 
 image:
 
@@ -29,6 +34,16 @@ PODMAN_RUN := $(PODMAN) run --rm \
 	--mount type=volume,source=$(ANDROID_VOLUME),target=/home/ubuntu/.android
 RUN = $(PODMAN_RUN) $(IMAGE)
 RUN_TTY = $(PODMAN_RUN) --interactive --tty $(IMAGE)
+# Der Keystore wird nur für diesen Lauf eingehängt. Ohne SELinux-Label, damit
+# sich an den Dateien auf dem Rechner nichts ändert. Ein Passwort kommt über die
+# Standardeingabe, mit Terminal oder aus einer Pipe.
+PODMAN_RUN_KEY = $(PODMAN_RUN) --security-opt label=disable --interactive $$(test -t 0 && echo --tty)
+RUN_KEY_FILE = $(PODMAN_RUN_KEY) \
+	--mount "type=bind,source=$(KEYSTORE),target=/run/myosotis/release.p12,readonly" $(IMAGE)
+RUN_KEY_DIR = $(PODMAN_RUN_KEY) \
+	--mount "type=bind,source=$$(dirname "$(KEYSTORE)"),target=/run/myosotis" $(IMAGE)
+KEY_FILE = /run/myosotis/release.p12
+NEW_KEY_FILE = /run/myosotis/$$(basename "$(KEYSTORE)")
 
 image:
 	$(PODMAN) build --tag $(IMAGE) $(CURDIR)/.devcontainer
@@ -42,6 +57,21 @@ check: image
 	$(RUN) ./gradlew --no-daemon build
 	$(RUN) sh scripts/test-make.sh
 	$(RUN) sh scripts/test-release.sh
+
+require-tag:
+	@test -n "$(TAG)" || { echo "TAG fehlt. Aufruf: make release-apk TAG=vX.Y.Z KEYSTORE=/pfad" >&2; exit 1; }
+
+require-keystore:
+	@test -n "$(KEYSTORE)" || { echo "KEYSTORE fehlt. Absoluter Pfad außerhalb des Repos, etwa KEYSTORE=\$$HOME/schluessel/myosotis.p12" >&2; exit 1; }
+
+require-new-keystore: require-keystore
+	@sh scripts/release.sh keystore-path "$(KEYSTORE)"
+
+release-apk: require-tag require-keystore image
+	$(RUN_KEY_FILE) sh scripts/release.sh build "$(TAG)" "$(KEY_FILE)"
+
+keystore: require-new-keystore image
+	$(RUN_KEY_DIR) sh scripts/release.sh keystore "$(NEW_KEY_FILE)" "$(KEYSTORE)"
 
 format: image
 	$(RUN) ./gradlew --no-daemon spotlessApply

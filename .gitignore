@@ -17,6 +17,7 @@ local.properties
 .env.*
 *.jks
 *.keystore
+*.p12
 keystore.properties
 
 # Aufgabendaten gehören ins private Daten-Repo
