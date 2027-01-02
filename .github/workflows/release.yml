@@ -33,7 +33,7 @@ jobs:
         with:
           persist-credentials: false
       - run: make image
-      # Bricht ab, wenn die APK nicht mit dem Release-Schlüssel signiert ist.
+      # Bricht bei ungültiger oder Debug-Signatur ab, nicht bei einem anderen Schlüssel.
       - name: Signierte APK bauen und prüfen
         env:
           TAG: ${{ github.ref_name }}

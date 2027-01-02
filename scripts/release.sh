@@ -103,6 +103,8 @@ Die Secrets für GitHub im Repo setzen:
 SECRETS
 }
 
+# Lehnt ungültige und Debug-Signaturen ab. Welcher Schlüssel es sonst war,
+# wird nicht geprüft.
 verify_apk() {
     tool=${APKSIGNER:-}
     if [ -z "$tool" ]; then
